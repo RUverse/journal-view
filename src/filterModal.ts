@@ -145,7 +145,7 @@ export class FilterModal extends Modal {
 	}
 
 	onOpen(): void {
-		this.modalEl.addClass("journal-filter-modal");
+		this.modalEl.addClasses(["journal-modal", "journal-filter-modal"]);
 		this.titleEl.setText("Filter notes");
 		this.discoverMetadata();
 

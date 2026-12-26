@@ -95,7 +95,7 @@ export class DatePickerModal extends Modal {
 	}
 
 	onOpen(): void {
-		this.modalEl.addClass("journal-picker-modal");
+		this.modalEl.addClasses(["journal-modal", "journal-picker-modal"]);
 		this.titleEl.setText("Go to date");
 
 		const weekdays = this.contentEl.createDiv({ cls: "journal-picker-weekdays" });
