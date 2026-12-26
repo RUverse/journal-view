@@ -4,6 +4,7 @@ import type JournalViewPlugin from "../main";
 import { createMoment } from "../moment";
 import type { Moment } from "../moment";
 import { noteBody } from "../noteBody";
+import { DAY_KEY_FORMAT } from "../noteIndex";
 import { repairCitations } from "./context";
 import type { DayRange, ReflectionSource } from "./context";
 import { followUpMarkdown, parseConversation } from "./conversation";
@@ -65,6 +66,9 @@ interface ActiveRun extends ReflectionRun {
 
 type Listener = (key: string) => void;
 
+/** How often (ms) streamed text is announced, and so drawn; it arrives far faster. */
+const STREAM_INTERVAL = 250;
+
 /**
  * Runs reflections. A run lives here rather than in its card, so it keeps
  * going while its day scrolls out of the journal and is picked up again
@@ -76,9 +80,9 @@ export class ReflectionRunner extends Component {
 	private listeners = new Set<Listener>();
 	private nextId = 1;
 	private unloading = false;
-	/** Days whose runs changed since the last frame, announced together. */
+	/** Days whose runs changed since the last announcement, announced together. */
 	private changed = new Set<string>();
-	private frame = 0;
+	private timer = 0;
 
 	constructor(private plugin: JournalViewPlugin) {
 		super();
@@ -100,7 +104,7 @@ export class ReflectionRunner extends Component {
 		this.unloading = true;
 		for (const run of this.runs) run.controller.abort();
 		this.runs = [];
-		if (this.frame) window.cancelAnimationFrame(this.frame);
+		window.clearTimeout(this.timer);
 	}
 
 	/** The new reflections being written on a day; a regenerate or a follow-up is its note's. */
@@ -122,7 +126,7 @@ export class ReflectionRunner extends Component {
 	/** Starts a reflection on `today`, the day it belongs to. */
 	start(request: ReflectionRequest, today: Moment = createMoment().startOf("day")): ReflectionRun {
 		return this.launch({
-			key: today.format("YYYY-MM-DD"),
+			key: today.format(DAY_KEY_FORMAT),
 			request,
 			kind: "new",
 			target: null,
@@ -211,7 +215,7 @@ export class ReflectionRunner extends Component {
 		};
 		this.runs.push(run);
 		this.announce(run.key, true);
-		void this.execute(run, createMoment(run.key, "YYYY-MM-DD", true));
+		void this.execute(run, createMoment(run.key, DAY_KEY_FORMAT, true));
 		return run;
 	}
 
@@ -239,18 +243,16 @@ export class ReflectionRunner extends Component {
 					"The Reflections folder is the daily-note folder. Choose another in the Reflect window's settings.",
 				);
 			}
-			let model = run.spec.model ?? plugin.settings.reflectionModel;
-			if (!model) {
-				const first = defaultModel(await provider.listModels());
-				if (!first) throw new ProviderError("model-missing", NO_MODELS_MESSAGE);
-				model = first.name;
-			}
-			run.model = model;
-			const info = await provider.showModel(model);
+			const chosen = run.spec.model ?? plugin.settings.reflectionModel;
+			if (chosen) run.model = chosen;
+			// Listing the models describes them too, so the default one is not asked about again.
+			const info = chosen ? await provider.showModel(chosen) : defaultModel(await provider.listModels());
+			if (!info) throw new ProviderError("model-missing", NO_MODELS_MESSAGE);
+			run.model = info.name;
 			if (run.controller.signal.aborted) throw new ProviderError("aborted", "Stopped.");
 			// A model reads the journal through tools, so one without them cannot write a reflection.
 			if (!info.tools) throw new ProviderError("no-tools", NO_TOOLS_MESSAGE);
-			const sourcePath = run.target?.path ?? `${folder ? `${folder}/` : ""}${run.key}.md`;
+			const sourcePath = run.target?.path ?? `${folder}/${run.key}.md`;
 			const followUp =
 				run.target && run.question
 					? {
@@ -317,7 +319,7 @@ export class ReflectionRunner extends Component {
 				maxContext: this.plugin.settings.reflectionMaxContext,
 				signal: run.controller.signal,
 				// In the app's language, as the card's other lines are.
-				shortDate: (key, withYear) => createMoment(key, "YYYY-MM-DD", true).format(withYear ? "D MMM YYYY" : "D MMM"),
+				shortDate: (key, withYear) => createMoment(key, DAY_KEY_FORMAT, true).format(withYear ? "D MMM YYYY" : "D MMM"),
 				onStatus: (line) => {
 					run.statusLine = line;
 					this.announce(run.key, true);
@@ -432,9 +434,8 @@ export class ReflectionRunner extends Component {
 	}
 
 	/**
-	 * Tells listeners a day's runs changed. Streamed text arrives many times a
-	 * second, so it is announced once a frame; a change of state is announced
-	 * at once.
+	 * Tells listeners a day's runs changed, which draws every reflection on it
+	 * again: streamed text a few times a second, a change of state at once.
 	 */
 	private announce(key: string, now = false): void {
 		this.changed.add(key);
@@ -442,13 +443,13 @@ export class ReflectionRunner extends Component {
 			this.flush();
 			return;
 		}
-		if (this.frame) return;
-		this.frame = window.requestAnimationFrame(() => this.flush());
+		if (this.timer) return;
+		this.timer = window.setTimeout(() => this.flush(), STREAM_INTERVAL);
 	}
 
 	private flush(): void {
-		if (this.frame) window.cancelAnimationFrame(this.frame);
-		this.frame = 0;
+		window.clearTimeout(this.timer);
+		this.timer = 0;
 		const keys = [...this.changed];
 		this.changed.clear();
 		for (const key of keys) for (const listener of this.listeners) listener(key);

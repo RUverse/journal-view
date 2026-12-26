@@ -4,6 +4,7 @@ import { openFileInTab } from "../entry";
 import type JournalViewPlugin from "../main";
 import { createMoment } from "../moment";
 import { noteBody } from "../noteBody";
+import { DAY_KEY_FORMAT } from "../noteIndex";
 import { questionQuote } from "./conversation";
 import type { ReflectionRun } from "./runner";
 import type { StoredReflection } from "./store";
@@ -27,17 +28,14 @@ export function reflectionIdentity(source: ReflectionCardSource): string {
 	return "stored" in source ? `file:${source.stored.file.path}` : `run:${source.run.id}`;
 }
 
-/** Streamed text is rendered at most this often; it arrives far faster. */
-const RENDER_INTERVAL = 250;
-
 /**
  * Renders Markdown into an element: skeleton lines until there is text, then
- * the text as it streams, a few times a second, and never the same text twice.
+ * the text as it streams, as often as the runner announces it, and never the
+ * same text twice.
  */
 class MarkdownPane {
 	/** What the element last rendered, so unchanged text is not drawn again. */
 	private rendered = "";
-	private timer = 0;
 	private destroyed = false;
 
 	constructor(
@@ -47,7 +45,6 @@ class MarkdownPane {
 	) {}
 
 	async show(markdown: string, sourcePath: string): Promise<void> {
-		this.cancel();
 		if (markdown === this.rendered) return;
 		this.rendered = markdown;
 		const target = createDiv();
@@ -62,22 +59,7 @@ class MarkdownPane {
 		this.el.append(...Array.from(target.childNodes));
 	}
 
-	/** Renders streamed text a few times a second; `text` is read when the time comes. */
-	stream(text: () => string, sourcePath: string): void {
-		if (this.timer) return;
-		const first = !this.rendered;
-		this.timer = window.setTimeout(
-			() => {
-				this.timer = 0;
-				if (!this.destroyed) void this.show(text(), sourcePath);
-			},
-			first ? 0 : RENDER_INTERVAL,
-		);
-		if (first) this.el.empty();
-	}
-
 	skeleton(): void {
-		this.cancel();
 		if (this.el.querySelector(".journal-reflection-skeleton")) return;
 		this.rendered = "";
 		this.el.empty();
@@ -86,20 +68,12 @@ class MarkdownPane {
 	}
 
 	clear(): void {
-		this.cancel();
 		this.rendered = "";
 		this.el.empty();
 	}
 
-	/** Drops a render still waiting, before something else is shown. */
-	cancel(): void {
-		window.clearTimeout(this.timer);
-		this.timer = 0;
-	}
-
 	destroy(): void {
 		this.destroyed = true;
-		this.cancel();
 	}
 }
 
@@ -131,7 +105,7 @@ export class ReflectionCard {
 	private askInput: HTMLTextAreaElement;
 	/**
 	 * What the title, the footer and each row of buttons were last drawn for.
-	 * A card is updated every frame while text streams in; drawn again each
+	 * A card is updated over and over while text streams in; drawn again each
 	 * time, a button would be replaced between the press and the release of a
 	 * click, which is then lost.
 	 */
@@ -256,7 +230,6 @@ export class ReflectionCard {
 	}
 
 	private async renderStoredBody(file: TFile): Promise<void> {
-		this.body.cancel();
 		const version = ++this.bodyVersion;
 		let text: string;
 		try {
@@ -328,7 +301,7 @@ export class ReflectionCard {
 		this.sourcesEl.hidden = !this.sourcesOpen;
 		const withYear = new Set(notes.map((note) => note.key?.slice(0, 4))).size > 1;
 		for (const note of notes) {
-			const date = note.key ? createMoment(note.key, "YYYY-MM-DD", true) : null;
+			const date = note.key ? createMoment(note.key, DAY_KEY_FORMAT, true) : null;
 			const label = date?.isValid() ? date.format(withYear ? "D MMM YYYY" : "D MMM") : note.text;
 			const chip = this.sourcesEl.createEl("button", { cls: "journal-reflection-source", text: label });
 			if (!note.file) {
@@ -381,7 +354,7 @@ export class ReflectionCard {
 		}
 		this.bodyVersion++;
 		if (run.status === "reading") this.body.skeleton();
-		else if (run.text) this.body.stream(() => run.text, run.target?.path ?? "");
+		else if (run.text) void this.body.show(run.text, run.target?.path ?? "");
 		else this.body.clear();
 	}
 
@@ -402,7 +375,7 @@ export class ReflectionCard {
 		this.followUpStatusText.setText(run.status === "writing" ? "" : run.statusLine);
 		this.addRunActions(this.followUpActionsEl, run);
 		if (run.status === "reading") this.answer.skeleton();
-		else if (run.text) this.answer.stream(() => run.text, reflection.file.path);
+		else if (run.text) void this.answer.show(run.text, reflection.file.path);
 		else this.answer.clear();
 	}
 
@@ -521,8 +494,8 @@ function linkText(link: string): string {
 /** "5–19 Oct", "19 Oct", or "19 Oct 2023 – 19 Oct" across years. */
 function spanLabel(from: string | null, to: string | null): string {
 	if (!from || !to) return "";
-	const start = createMoment(from, "YYYY-MM-DD", true);
-	const end = createMoment(to, "YYYY-MM-DD", true);
+	const start = createMoment(from, DAY_KEY_FORMAT, true);
+	const end = createMoment(to, DAY_KEY_FORMAT, true);
 	if (!start.isValid() || !end.isValid()) return "";
 	if (from === to) return end.format("D MMM");
 	if (start.format("YYYY") !== end.format("YYYY")) return `${start.format("D MMM YYYY")} – ${end.format("D MMM YYYY")}`;
