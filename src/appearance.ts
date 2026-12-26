@@ -56,7 +56,7 @@ export class AppearanceModal extends Modal {
 	}
 
 	onOpen(): void {
-		this.modalEl.addClass("journal-appearance-modal");
+		this.modalEl.addClasses(["journal-modal", "journal-appearance-modal"]);
 		this.titleEl.setText("Customization");
 		this.knownProperties = this.discoverProperties();
 
