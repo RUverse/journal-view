@@ -2469,10 +2469,10 @@ textarea.journal-reflection-ask-input:focus-visible {
    settings and a preset's editor are pages of the same window. */
 .journal-reflect-title {
 	display: flex;
+	flex: 1;
 	align-items: center;
-	gap: var(--size-4-2);
-	/* Clear of the window's own close button. */
-	padding-inline-end: var(--size-4-8);
+	gap: var(--size-4-1);
+	min-width: 0;
 }
 
 .journal-reflect-title-text {
@@ -2482,6 +2482,21 @@ textarea.journal-reflection-ask-input:focus-visible {
 
 .journal-reflect-icon-button {
 	flex: none;
+}
+
+/* Squares like the window's close button, which they share the title's row with. */
+.journal-reflect-title button.journal-reflect-icon-button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--journal-modal-row);
+	height: var(--journal-modal-row);
+	padding: 0;
+}
+
+/* Back starts the row, its arrow over the edge of what is below. */
+.journal-reflect-title > .journal-reflect-icon-button:first-child {
+	margin-inline-start: calc(var(--journal-modal-button-inset) - var(--size-4-4));
 }
 
 /* The model reflections use, beside the settings button: quiet, since it is
@@ -2643,7 +2658,8 @@ textarea.journal-reflect-question {
 	display: flex;
 	flex-direction: column;
 	gap: var(--size-2-1);
-	margin: 0 calc(-1 * var(--size-4-3));
+	/* A hovered preset keeps the same distance from the window's sides and its bottom. */
+	margin: 0 calc(-1 * var(--size-4-2)) calc(-1 * var(--size-4-2));
 }
 
 /* A preset's name, and under it the question it asks. */
@@ -2654,7 +2670,7 @@ button.journal-reflect-preset {
 	gap: var(--size-2-1);
 	width: 100%;
 	height: auto;
-	padding: var(--size-4-2) var(--size-4-3);
+	padding: var(--size-4-2);
 	border-radius: var(--radius-s);
 	background-color: transparent;
 	box-shadow: none;

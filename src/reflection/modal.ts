@@ -104,7 +104,7 @@ export class ReflectionModal extends Modal {
 	}
 
 	onOpen(): void {
-		this.modalEl.addClass("journal-reflect-modal");
+		this.modalEl.addClasses(["journal-modal", "journal-reflect-modal"]);
 		this.render();
 		void this.check();
 	}
