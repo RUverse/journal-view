@@ -8,8 +8,6 @@ export interface ModelInfo {
 	name: string;
 	/** The model can call tools, which every reflection needs to read the journal. */
 	tools: boolean;
-	/** The model reasons before answering unless told not to. */
-	thinking: boolean;
 	/** The longest context the model takes, in tokens, when the server says. */
 	contextLength: number | null;
 }
@@ -52,8 +50,6 @@ export interface ChatResult {
 	promptTokens: number | null;
 	/** Why the server stopped: "stop" when the answer was complete, "length" when it ran out of room. */
 	doneReason: string | null;
-	/** False when the answer arrived in one piece, through the fallback. */
-	streamed: boolean;
 	/** The tools the model asked to call, in order; empty when it answered. */
 	toolCalls: ToolCall[];
 }
@@ -69,6 +65,16 @@ export class ProviderError extends Error {
 		super(message);
 		this.name = "ProviderError";
 	}
+}
+
+/** What a run stopped by its signal ends with. */
+export function aborted(): ProviderError {
+	return new ProviderError("aborted", "Stopped");
+}
+
+/** True for a JSON object, which is how servers and models answer. */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** What the server has installed: the models that write answers, and by name those that only embed text. */

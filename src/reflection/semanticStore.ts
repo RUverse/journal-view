@@ -34,8 +34,9 @@ type Listener = () => void;
  *
  * Nothing is read or written until search by meaning is turned on and a
  * search, or the settings, asks. The index is brought up to date before each
- * use, embedding only the notes that are new or changed, and holds only
- * notes the journal's filters let through, as a reflection reads only those.
+ * use, embedding only the notes that are new or changed, and only ones the
+ * journal's filters let through. A note hidden since keeps its vectors, in
+ * case it is shown again, but no search returns it.
  * Changing the model, or turning the feature off, deletes the file.
  */
 export class ReflectionIndexStore extends Component {

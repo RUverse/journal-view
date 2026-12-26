@@ -5,6 +5,7 @@ import type JournalViewPlugin from "../main";
 import { createMoment } from "../moment";
 import { noteBody } from "../noteBody";
 import { DAY_KEY_FORMAT } from "../noteIndex";
+import { linkText } from "./context";
 import { questionQuote } from "./conversation";
 import type { ReflectionRun } from "./runner";
 import type { StoredReflection } from "./store";
@@ -484,11 +485,6 @@ export class ReflectionCard {
 		}
 		void app.workspace.openLinkText(file.path, sourcePath, newTab);
 	}
-}
-
-/** The link text inside `[[…]]`. */
-function linkText(link: string): string {
-	return link.startsWith("[[") && link.endsWith("]]") ? link.slice(2, -2) : link;
 }
 
 /** "5–19 Oct", "19 Oct", or "19 Oct 2023 – 19 Oct" across years. */

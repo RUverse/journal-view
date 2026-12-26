@@ -1,4 +1,5 @@
 import { normalizeWord, stemWord } from "../vocabulary";
+import { escapeRegExp } from "./context";
 
 /*
  * The search a reflection's model runs over the journal: every note's words
@@ -141,10 +142,6 @@ function termOf(word: string): string {
 }
 
 const wordsOf = (text: string): string[] => text.match(WORD) ?? [];
-
-function escapeRegExp(text: string): string {
-	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 /** A query's alternatives: split at `OR`, `|`, commas, semicolons and line breaks, outside quotes. */
 function splitAlternatives(query: string): string[] {

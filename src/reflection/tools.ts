@@ -9,6 +9,7 @@ import {
 	demoteHeadings,
 	estimateTokens,
 	formatNote,
+	linkText,
 	longDate,
 	monthEnd,
 	monthsBefore,
@@ -20,7 +21,7 @@ import type { DayRange, ReflectionSource } from "./context";
 import { conversationMessages } from "./conversation";
 import type { Conversation } from "./conversation";
 import { QUESTION_FORMAT, REMINDER } from "./presets";
-import { ProviderError } from "./provider";
+import { ProviderError, aborted, isRecord } from "./provider";
 import type { ChatMessage, ChatResult, ModelInfo, ReflectionProvider, ToolCall, ToolDefinition } from "./provider";
 import { SearchIndex, excerptsOf, parseQuery } from "./search";
 import type { AlternativeCount } from "./search";
@@ -343,15 +344,7 @@ interface ToolOutcome {
 /** A range a tool was asked for, clamped to the journal, with anything worth telling the model about it. */
 type RangeArgument = { from: string; to: string; notices: string[] } | { error: string };
 
-function aborted(): ProviderError {
-	return new ProviderError("aborted", "Stopped");
-}
-
 const plural = (count: number, one: string) => `${count} ${count === 1 ? one : `${one}s`}`;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** A string argument, trimmed; numbers are taken as written, anything else as missing. */
 function stringArgument(value: unknown): string {
@@ -519,12 +512,6 @@ function hasText(text: string): boolean {
 function withoutReasoning(text: string): string {
 	const end = text.lastIndexOf(REASONING_END);
 	return end === -1 ? text : text.slice(end + REASONING_END.length).trimStart();
-}
-
-/** The link text inside `[[…]]`. */
-function linkText(link: string): string {
-	const text = link.trim();
-	return text.startsWith("[[") && text.endsWith("]]") ? text.slice(2, -2) : text;
 }
 
 /** True when `text` cites a note, by its link or by its link text alone, which `repairCitations` links. */
@@ -1525,7 +1512,6 @@ export async function reflectWithTools(options: ToolRunOptions): Promise<ToolRun
 				text: withoutReasoning(text),
 				promptTokens: null,
 				doneReason: null,
-				streamed: true,
 				toolCalls: [],
 			};
 			return { result, streamed };

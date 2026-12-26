@@ -207,7 +207,6 @@ async function showModel(server, model) {
 	return {
 		name: model,
 		tools: capabilities.includes("tools"),
-		thinking: capabilities.includes("thinking"),
 		contextLength: lengthKey ? info.model_info[lengthKey] : null,
 	};
 }
@@ -330,7 +329,7 @@ function recordingProvider(server, timeout, ProviderError, log) {
 			if (!text.trim() && !toolCalls.length && round.doneReason === "length") {
 				throw new ProviderError("failed", "The model stopped before it wrote an answer");
 			}
-			return { text, promptTokens: round.promptTokens, doneReason: round.doneReason, streamed: true, toolCalls };
+			return { text, promptTokens: round.promptTokens, doneReason: round.doneReason, toolCalls };
 		},
 	};
 }
@@ -344,8 +343,8 @@ function scriptedProvider(calls, log) {
 			if (round > 0 && last.role === "tool") log.results.push(last.content);
 			const call = calls[round++];
 			return call
-				? { text: "", promptTokens: null, doneReason: "stop", streamed: false, toolCalls: [call] }
-				: { text: "Done.", promptTokens: null, doneReason: "stop", streamed: false, toolCalls: [] };
+				? { text: "", promptTokens: null, doneReason: "stop", toolCalls: [call] }
+				: { text: "Done.", promptTokens: null, doneReason: "stop", toolCalls: [] };
 		},
 	};
 }
@@ -474,7 +473,7 @@ async function main() {
 		await engine.reflectWithTools({
 			journal,
 			provider: scriptedProvider([options.call], log),
-			model: { name: "none", tools: true, thinking: false, contextLength: 131072 },
+			model: { name: "none", tools: true, contextLength: 131072 },
 			question: "",
 			format: "",
 			today,

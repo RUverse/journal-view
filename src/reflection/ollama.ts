@@ -1,6 +1,6 @@
 import { requestUrl } from "obsidian";
 import type { RequestUrlParam, RequestUrlResponse } from "obsidian";
-import { NO_TOOLS_MESSAGE, ProviderError } from "./provider";
+import { NO_TOOLS_MESSAGE, ProviderError, aborted, isRecord } from "./provider";
 import type {
 	ChatMessage,
 	ChatRequest,
@@ -64,10 +64,6 @@ interface ChatPayload {
 	tools?: OllamaTool[];
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** Parses a JSON body, or null when there is none or it is not JSON. */
 function parseJson(text: string): unknown {
 	try {
@@ -89,10 +85,6 @@ function textOf(response: RequestUrlResponse): string {
 	} catch {
 		return "";
 	}
-}
-
-function aborted(): ProviderError {
-	return new ProviderError("aborted", "Stopped");
 }
 
 /** The capability names a model lists, or null when the server does not say. */
@@ -119,7 +111,6 @@ function describe(name: string, capabilities: string[] | null, contextLength: nu
 		info: {
 			name,
 			tools: listed.includes("tools"),
-			thinking: listed.includes("thinking"),
 			contextLength,
 		},
 		completion: listed.includes("completion"),
@@ -332,7 +323,7 @@ export class OllamaProvider implements ReflectionProvider {
 		}
 		if (!response.body) throw new ProviderError("failed", "Ollama sent no answer");
 		const answer = await this.readStream(response.body, request);
-		return { ...checked(answer), streamed: true };
+		return checked(answer);
 	}
 
 	private async describeModel(name: string): Promise<Described> {
@@ -409,7 +400,7 @@ export class OllamaProvider implements ReflectionProvider {
 		if (!isRecord(body)) throw new ProviderError("failed", "Ollama sent an answer that could not be read");
 		const answer = checked(answerOf(contentOf(body), toolCallsOf(body), body));
 		if (answer.text) request.onText(answer.text);
-		return { ...answer, streamed: false };
+		return answer;
 	}
 
 	/** A request through `requestUrl`; only a server that does not answer at all throws. */
@@ -433,7 +424,7 @@ export class OllamaProvider implements ReflectionProvider {
  * prompt left no room to write in, which is an error rather than an empty
  * reflection; or that the model used up `ANSWER_LIMIT` without writing.
  */
-function checked(answer: Answer): Omit<ChatResult, "streamed"> {
+function checked(answer: Answer): ChatResult {
 	if (!answer.text.trim() && !answer.toolCalls.length && answer.doneReason === "length") {
 		throw new ProviderError(
 			"failed",

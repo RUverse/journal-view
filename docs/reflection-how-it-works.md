@@ -76,4 +76,4 @@ does not let it answer before it has looked, or from excerpts alone.
 | **Search by meaning** | Optional. Finds notes that are about what was asked without using its words: a search for exercise finds the days you went running. What it finds is shown to the chat model as candidates to judge, never as fact |
 | **Embedding model** | Optional, and much smaller than the chat model. It turns a piece of text into a list of numbers, so two texts can be compared by how close their numbers are. It does not write anything |
 | **Index file** | The numbers of every note, kept in the plugin's folder so each note is read by the embedding model once, and again only when it changes |
-| **Your filters** | Decide which notes any of this can reach. A note a filter hides is never searched, read, or indexed |
+| **Your filters** | Decide which notes any of this can reach. A note a filter hides is never searched, read, or newly indexed; one hidden after it was indexed stays in the index file, unsearched, until the index is rebuilt |

@@ -345,20 +345,24 @@ export class ReflectionModal extends Modal {
 		}
 	}
 
+	/** The question box, holding `question`, and under it an empty row for what is done with it. */
+	private renderComposer(label: string, question: string): { input: HTMLTextAreaElement; row: HTMLElement } {
+		const composer = this.contentEl.createDiv({ cls: "journal-reflect-composer" });
+		const input = composer.createEl("textarea", {
+			cls: "journal-reflect-question",
+			attr: { placeholder: "Ask your journal a question…", rows: "3", "aria-label": label },
+		});
+		input.value = question;
+		return { input, row: composer.createDiv({ cls: "journal-reflect-composer-row" }) };
+	}
+
 	/* ------------------------------------------------------------------ ask */
 
 	private renderAsk(): void {
 		const { contentEl } = this;
 		const setup = contentEl.createDiv({ cls: "journal-reflect-setup" });
 
-		const composer = contentEl.createDiv({ cls: "journal-reflect-composer" });
-		const input = composer.createEl("textarea", {
-			cls: "journal-reflect-question",
-			attr: { placeholder: "Ask your journal a question…", rows: "3", "aria-label": "Your question" },
-		});
-		input.value = draft.question;
-
-		const row = composer.createDiv({ cls: "journal-reflect-composer-row" });
+		const { input, row } = this.renderComposer("Your question", draft.question);
 		// Where the notes to read used to be chosen: the question says it now.
 		row.createDiv({
 			cls: "journal-reflect-hint",
@@ -403,11 +407,7 @@ export class ReflectionModal extends Modal {
 			draft.question = input.value;
 			sync();
 		});
-		input.addEventListener("keydown", (event) => {
-			if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
-			event.preventDefault();
-			if (!create.disabled) create.click();
-		});
+		pressOnEnter(input, create);
 		create.addEventListener("click", () => {
 			const question = input.value.trim();
 			if (!question) return;
@@ -439,14 +439,7 @@ export class ReflectionModal extends Modal {
 		setTooltip(select, "The model that writes this answer");
 		const setup = contentEl.createDiv({ cls: "journal-reflect-setup" });
 
-		const composer = contentEl.createDiv({ cls: "journal-reflect-composer" });
-		const input = composer.createEl("textarea", {
-			cls: "journal-reflect-question",
-			attr: { placeholder: "Ask your journal a question…", rows: "3", "aria-label": "The question" },
-		});
-		input.value = reflection.prompt;
-
-		const row = composer.createDiv({ cls: "journal-reflect-composer-row" });
+		const { input, row } = this.renderComposer("The question", reflection.prompt);
 		const note = row.createDiv({ cls: "journal-reflect-hint", text: "The new answer replaces this one." });
 		const regenerate = row.createEl("button", { cls: "mod-cta", text: "Regenerate", attr: { type: "button" } });
 
@@ -476,11 +469,7 @@ export class ReflectionModal extends Modal {
 			// What is wrong with the model reflections use does not matter once another is picked here.
 			if (ready || this.connection.state === "checking") setup.hidden = true;
 			else this.renderSetup(setup);
-			select.empty();
-			for (const candidate of this.models) {
-				const option = select.createEl("option", { value: candidate.name, text: modelLabel(candidate) });
-				option.disabled = !candidate.tools;
-			}
+			listModels(select, this.models);
 			if (!this.models.length) {
 				select.createEl("option", { value: "", text: this.connection.state === "checking" ? "Connecting…" : "No models" });
 			}
@@ -496,11 +485,7 @@ export class ReflectionModal extends Modal {
 		input.addEventListener("input", () => {
 			regenerate.disabled = !(this.connection.state === "ready" && chosen()) || !input.value.trim();
 		});
-		input.addEventListener("keydown", (event) => {
-			if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
-			event.preventDefault();
-			if (!regenerate.disabled) regenerate.click();
-		});
+		pressOnEnter(input, regenerate);
 		regenerate.addEventListener("click", () => {
 			const model = chosen();
 			const prompt = input.value.trim();
@@ -624,12 +609,7 @@ export class ReflectionModal extends Modal {
 			this.renderSemantic(semantic);
 			const select = modelSelect;
 			if (!select) return;
-			select.empty();
-			for (const model of this.models) {
-				const option = select.createEl("option", { value: model.name, text: modelLabel(model) });
-				// Kept in the list, so it is clear why it cannot be chosen.
-				option.disabled = !model.tools;
-			}
+			listModels(select, this.models);
 			const missing = this.missingModel;
 			// Kept in the list, so the setting shows what reflections would ask for.
 			if (missing) select.createEl("option", { value: missing, text: `${missing} (not installed)` });
@@ -946,9 +926,22 @@ function indexLine(status: IndexStatus): string {
 	}
 }
 
-/** A model's name in a picker, saying when it cannot read the journal. */
-function modelLabel(model: ModelInfo): string {
-	return model.tools ? model.name : `${model.name} (cannot use tools)`;
+/** Fills a picker with `models`. One that cannot use tools stays in it, disabled, so it is clear why it cannot be chosen. */
+function listModels(select: HTMLSelectElement, models: readonly ModelInfo[]): void {
+	select.empty();
+	for (const model of models) {
+		const text = model.tools ? model.name : `${model.name} (cannot use tools)`;
+		select.createEl("option", { value: model.name, text }).disabled = !model.tools;
+	}
+}
+
+/** Enter in a question box presses its button, once that can be pressed; Shift+Enter starts a new line. */
+function pressOnEnter(input: HTMLTextAreaElement, button: HTMLButtonElement): void {
+	input.addEventListener("keydown", (event) => {
+		if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+		event.preventDefault();
+		if (!button.disabled) button.click();
+	});
 }
 
 /** A preset's name from the question it saves: its first few words. */

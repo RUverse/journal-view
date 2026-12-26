@@ -96,9 +96,9 @@ export function chunksOf(body: string): Chunk[] {
 		for (const at of breaks) {
 			if (at <= from + MIN_CHUNK_LENGTH) continue;
 			if (at > from + CHUNK_LENGTH) break;
-			// A paragraph's end is taken over a sentence's, once the piece is long enough.
-			const paragraph = /\n\s*\n$/.test(body.slice(Math.max(0, at - 4), at)) || body[at - 1] === "\n";
-			if (cut === -1 || paragraph || at - from <= CHUNK_LENGTH * 0.6) cut = at;
+			// The end of a line, as a paragraph's is, is taken over a sentence's, once the piece is long enough.
+			const endsLine = body[at - 1] === "\n";
+			if (cut === -1 || endsLine || at - from <= CHUNK_LENGTH * 0.6) cut = at;
 		}
 		if (cut === -1) cut = from + CHUNK_LENGTH;
 		chunks.push({ start: from, end: cut });
@@ -127,7 +127,7 @@ function normalized(vector: readonly number[]): number[] {
 export class SemanticIndex {
 	private readonly entries = new Map<string, Entry>();
 	private vectors = new Int8Array(0);
-	/** Vectors held, some of which belong to no note any more until the index is next saved. */
+	/** Vectors held. Some belong to no note any more: the file leaves them out, and memory until it is read again. */
 	private count = 0;
 	/** True once something changed that the saved file does not hold. */
 	dirty = false;

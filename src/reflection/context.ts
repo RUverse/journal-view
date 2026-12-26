@@ -183,13 +183,15 @@ export function contextLimit(contextLength: number | null, maxContext: number): 
 	return Number.isFinite(maxContext) && maxContext > 0 ? Math.min(model, maxContext) : model;
 }
 
-function escapeRegExp(text: string): string {
+/** Text made safe to put in a regular expression, where it matches itself. */
+export function escapeRegExp(text: string): string {
 	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** The link text inside `[[…]]`. */
-function linkText(link: string): string {
-	return link.startsWith("[[") && link.endsWith("]]") ? link.slice(2, -2) : link;
+export function linkText(link: string): string {
+	const text = link.trim();
+	return text.startsWith("[[") && text.endsWith("]]") ? text.slice(2, -2) : text;
 }
 
 /**
