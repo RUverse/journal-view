@@ -65,16 +65,16 @@ export class DaySection implements EntryHost, DayFilesHost, ReflectionCardHost {
 	private noteLabelEl: HTMLElement;
 	private actionsEl: HTMLElement;
 	private entriesEl: HTMLElement;
-	/** Today's button that opens the Reflect window, in its header, on desktop. */
+	/** The row holding today's Reflect button, on desktop. */
 	private reflectEl: HTMLElement | null = null;
 	/** Today's button that adds another note, while the day can hold several. */
 	private addNoteEl: HTMLElement | null = null;
 	/** The files from this date, while the journal lists them. */
 	private files: DayFilesList | null;
 	/**
-	 * The reflections made on this date. They sit after the card when the
-	 * journal runs oldest first and before it when it runs newest first, so
-	 * they keep to the journal's order.
+	 * The reflections made on this date, then today's Reflect button. They sit
+	 * after the card when the journal runs oldest first, and before it, in
+	 * reverse, when it runs newest first, so they keep to the journal's order.
 	 */
 	private reflectionsEl: HTMLElement;
 	private reflectionCards: ReflectionCard[] = [];
@@ -124,18 +124,6 @@ export class DaySection implements EntryHost, DayFilesHost, ReflectionCardHost {
 			this.titleEl.createSpan({ cls: "journal-day-badge", text: relative });
 		}
 		this.actionsEl = this.headerEl.createDiv({ cls: "journal-day-actions" });
-		if (this.isToday && Platform.isDesktop) {
-			this.reflectEl = createEl("button", {
-				cls: "clickable-icon journal-day-action",
-				attr: { "aria-haspopup": "dialog" },
-			});
-			setIcon(this.reflectEl, "mirror-rectangular");
-			setTooltip(this.reflectEl, "Reflect on your notes");
-			this.reflectEl.addEventListener("click", (event) => {
-				event.stopPropagation();
-				this.host.plugin.openReflectModal();
-			});
-		}
 		this.entriesEl = this.cardEl.createDiv({ cls: "journal-day-entries" });
 		if (this.isToday && this.host.plugin.settings.multipleNotesPerDay) {
 			this.addNoteEl = this.cardEl.createDiv({ cls: "journal-day-add" });
@@ -149,6 +137,7 @@ export class DaySection implements EntryHost, DayFilesHost, ReflectionCardHost {
 		}
 		this.reflectionsEl = createDiv({ cls: "journal-reflections" });
 		this.reflectionsEl.hidden = true;
+		if (this.isToday && Platform.isDesktop) this.reflectEl = this.createReflectButton();
 		this.cardEl.insertAdjacentElement(this.newestFirst ? "beforebegin" : "afterend", this.reflectionsEl);
 		this.files = this.host.plugin.settings.showDayFiles ? new DayFilesList(this, this.el) : null;
 
@@ -370,8 +359,6 @@ export class DaySection implements EntryHost, DayFilesHost, ReflectionCardHost {
 		this.actionsEl.empty();
 		setTooltip(this.titleEl, lead.path, { placement: "right" });
 		lead.renderActions(this.actionsEl);
-		// Today's Reflect button goes left of the note's last one: Open note in a tab, or Create note.
-		if (this.reflectEl) this.actionsEl.insertBefore(this.reflectEl, this.actionsEl.lastElementChild);
 		const label = this.labelFor(lead, false);
 		renderNoteLabel(this.noteLabelEl, label ?? { text: null, title: null }, this.retitler(lead));
 		this.noteLabelEl.hidden = label === null;
@@ -494,6 +481,31 @@ export class DaySection implements EntryHost, DayFilesHost, ReflectionCardHost {
 	}
 
 	/**
+	 * Today's Reflect button: a faint pill that grows into the word while
+	 * hovered or focused. The button itself keeps one size, so the pointer
+	 * never falls off it as the pill inside changes shape.
+	 */
+	private createReflectButton(): HTMLElement {
+		const row = createDiv({ cls: "journal-reflect-row" });
+		row.toggleClass("journal-reflect-row-above", this.newestFirst);
+		const button = row.createEl("button", {
+			cls: "journal-reflect-button",
+			attr: { "aria-haspopup": "dialog" },
+		});
+		button
+			.createSpan({ cls: "journal-reflect-pill" })
+			.createSpan({ cls: "journal-reflect-label", text: "Reflect" });
+		button.addEventListener("click", (event) => {
+			event.stopPropagation();
+			// The window hands focus back when it closes, which would leave the
+			// pill open after a click. From the keyboard, that is what it is for.
+			if (event.detail > 0) button.blur();
+			this.host.plugin.openReflectModal();
+		});
+		return row;
+	}
+
+	/**
 	 * Brings the day's reflection cards in line with its reflection notes and
 	 * the reflections being written, keeping every card that still applies,
 	 * and shows today's Reflect button while Reflections is on.
@@ -522,11 +534,16 @@ export class DaySection implements EntryHost, DayFilesHost, ReflectionCardHost {
 		if (this.reflectEl) this.reflectEl.hidden = !plugin.settings.reflectionsEnabled;
 
 		const elements = this.reflectionCards.map((card) => card.el);
+		if (this.reflectEl) {
+			// Always at the far end from the card, past the newest reflection.
+			if (this.newestFirst) elements.unshift(this.reflectEl);
+			else elements.push(this.reflectEl);
+		}
 		const current = Array.from(this.reflectionsEl.children);
 		if (current.length !== elements.length || current.some((el, index) => el !== elements[index])) {
 			this.reflectionsEl.append(...elements);
 		}
-		this.reflectionsEl.hidden = elements.length === 0;
+		this.reflectionsEl.hidden = elements.every((el) => el.hidden);
 	}
 
 	revealNote(path: string): void {

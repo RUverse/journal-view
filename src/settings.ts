@@ -474,7 +474,7 @@ export class JournalViewSettingTab extends PluginSettingTab {
 					{
 						name: "Reflections",
 						desc:
-							"A Reflect button in today's header asks a model on your computer about your journal, " +
+							"A Reflect button next to today's card asks a model on your computer about your journal, " +
 							"and each reflection is saved as a note and shown on its day. The button is desktop " +
 							"only; its window holds the server, model and presets.",
 						control: { type: "toggle", key: "reflectionsEnabled" },

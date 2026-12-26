@@ -52,7 +52,7 @@ Some options are only available in the customization menu, opened from the journ
 | Rich editor | On | Uses Obsidian's Markdown editor; turn it off to use the plain-text fallback |
 | Autosave delay | 2000 ms | Sets how long Journal View waits after typing before saving |
 | Days kept loaded | 60 | Sets the target number of days kept in the timeline; dropped days reload when you scroll back to them |
-| Reflections | On | Shows the Reflect button in today's header on desktop, the **Create reflection** command, and the reflections on each day; see [Reflections](#reflections) |
+| Reflections | On | Shows the Reflect button next to today's card on desktop, the **Create reflection** command, and the reflections on each day; see [Reflections](#reflections) |
 
 ## Several notes a day
 
@@ -141,9 +141,9 @@ Reflect window shows these steps.
 
 ### Asking
 
-Hover today's note and select the Reflect button, a mirror in the day's header to the left of **Open
-note in a tab** (or of **Create note**, before today has a note), or run **Journal View: Create
-reflection**. The Reflect window opens:
+Hover the faint pill below today's card (above it when the journal runs newest to oldest) and select
+the **Reflect** button it grows into, or run **Journal View: Create reflection**. The Reflect window
+opens:
 
 - Type a question and press Enter, or select **Reflect**. Shift+Enter starts a new line. What you
   typed is kept while Obsidian runs, so closing the window by accident loses nothing.

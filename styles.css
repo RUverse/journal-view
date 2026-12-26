@@ -397,11 +397,6 @@ button.journal-find-button.is-active {
 	flex: 0 0 auto;
 }
 
-/* Today's Reflect button, while Reflections is off. */
-.journal-day-actions > button[hidden] {
-	display: none;
-}
-
 /* The header's buttons belong to the note directly beneath it, so they show
    for that note - hovered or written in - rather than for the whole day. */
 .journal-day-header:hover .journal-day-actions,
@@ -2053,8 +2048,97 @@ button.journal-appearance-settings-link:hover {
 	margin: var(--size-4-2) 0;
 }
 
-.journal-reflections[hidden] {
+.journal-reflections[hidden],
+.journal-reflect-row[hidden] {
 	display: none;
+}
+
+/* Today's Reflect button: a faint pill that grows into the word. The button
+   around the pill never changes size, so the journal holds still and the
+   pointer stays on it, and the pill keeps to the edge facing today's card. */
+.journal-reflect-row {
+	display: flex;
+	justify-content: center;
+}
+
+button.journal-reflect-button,
+button.journal-reflect-button:hover,
+button.journal-reflect-button:focus-visible {
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	width: 8rem;
+	height: 1.75rem;
+	padding: 0;
+	border: none;
+	background: none;
+	box-shadow: none;
+	cursor: var(--cursor);
+}
+
+.journal-reflect-row-above button.journal-reflect-button {
+	align-items: flex-end;
+}
+
+.journal-reflect-pill {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 6.25rem;
+	height: 1rem;
+	overflow: hidden;
+	border: 1px solid transparent;
+	border-radius: 0.875rem;
+	background-color: var(--background-modifier-hover);
+	transition:
+		width 320ms cubic-bezier(0.22, 1, 0.36, 1),
+		height 320ms cubic-bezier(0.22, 1, 0.36, 1),
+		border-color 200ms ease-out,
+		background-color 200ms ease-out;
+}
+
+.journal-reflect-label {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-normal);
+	line-height: 1;
+	opacity: 0;
+	transition:
+		opacity 100ms ease-out,
+		color 120ms ease-out;
+}
+
+.journal-reflect-button:hover .journal-reflect-pill,
+.journal-reflect-button:focus-visible .journal-reflect-pill {
+	width: 100%;
+	height: 100%;
+	border-color: var(--background-modifier-border);
+	background-color: var(--background-primary-alt);
+}
+
+/* The word waits for the pill to make room for it, and leaves ahead of it. */
+.journal-reflect-button:hover .journal-reflect-label,
+.journal-reflect-button:focus-visible .journal-reflect-label {
+	color: var(--text-normal);
+	opacity: 1;
+	transition-duration: 200ms;
+	transition-delay: 80ms;
+}
+
+.journal-reflect-button:focus-visible .journal-reflect-pill {
+	border-color: var(--background-modifier-border-focus);
+}
+
+.journal-reflect-button:active .journal-reflect-pill {
+	background-color: var(--background-modifier-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.journal-reflect-pill,
+	.journal-reflect-label {
+		transition: none;
+	}
 }
 
 .journal-reflection {

@@ -40,8 +40,7 @@ show the journal column of each:
 | ![Resting](reflection/1-resting.png) | ![Hovered](reflection/2-hovered.png) | ![Preset menu sketch](reflection/3-preset-menu-sketch.png) | ![Generating](reflection/4-generating.png) | ![Ready](reflection/5-ready.png) |
 
 1. **Resting:** a faint pill below today's card.
-2. **Hovered:** the pill grows into a **Reflect** button. Since 2026-10-30, an icon button in
-   today's card replaces the pill; see [The button](#the-button).
+2. **Hovered:** the pill grows into a **Reflect** button; see [The button](#the-button).
 3. **Preset menu:** a rough sketch of a short list of presets (*this day over years*, *summarize*,
    *?*). The Reflect window below replaces it.
 4. **Generating:** a card with a thin border and no fill, titled **Reflection**, with skeleton lines.
@@ -62,7 +61,7 @@ Agreed with the user on 2026-10-19:
 | Days | A day with reflections stays in the journal when it has no note, even with **Only show days that have a note** on. Decided 2026-10-20 | A reflection made yesterday must not vanish because yesterday had no note |
 | Card | Read-only Markdown with linked source dates, **Regenerate**, **Ask a follow-up**, and **Delete** | Lets the reader check a reflection against what they wrote and keep talking to it |
 | Generating | The drafted skeleton until the first words arrive, then streamed text with **Stop** | A local model reading two weeks of notes can take 30 s or more |
-| Newest first | The stack flips: reflections (newest first), then the day's card. Until 2026-10-30 the button flipped with it, at the far end | Reflections keep to the journal's order, as the days do |
+| Newest first | The stack flips: the button, reflections (newest first), then the day's card | Reflections keep to the journal's order, as the days do |
 | Provider | Ollama only, behind a provider interface | Room for LM Studio or llama.cpp later without key storage now |
 | Platform | Desktop only for now: hidden on mobile, `isDesktopOnly` stays `false` | Ollama usually runs on the same computer as Obsidian |
 
@@ -70,16 +69,13 @@ Agreed with the user on 2026-10-19:
 
 ### The button
 
-- An icon button (`mirror-rectangular`, tooltip *Reflect on your notes*) in today's header, among
-  the buttons of the note beneath it: left of **Open note in a tab**, or of **Create note** while
-  today has no note. It shows with **Open note in a tab**, while that note is hovered or written in,
-  and keyboard focus reaches it.
-- It belongs to the day, not the note: it stays in the header when the lead note changes, and a
-  further note's own buttons never carry it. Desktop only (`Platform.isDesktop`), and only while
-  **Reflections** is on.
-- Changed on 2026-10-30. Until then today had a handle outside its card: a faint pill below it
-  (above it, newest first) that grew into a **Reflect** label on hover, as drafted above. For a
-  while that day it sat at the card's bottom right, beside **Add a note to today**.
+- A faint pill outside today's card, centred below it (above it, newest first), that grows into a
+  **Reflect** button while hovered or focused from the keyboard. Any reflections sit between the two.
+- The button around the pill keeps one size, so the journal holds still and the pointer never falls
+  off as the pill changes shape. The pill keeps to the edge facing the card and grows away from it.
+- Desktop only (`Platform.isDesktop`), and only while **Reflections** is on.
+- Changed on 2026-12-26, back to the draft above. From 2026-10-30 it was an icon button
+  (`mirror-rectangular`), first at the card's bottom right and then in today's header.
 
 ### The Reflect window
 
@@ -211,8 +207,8 @@ Changes to existing code:
 - `src/settings.ts`: the server address, default model, folder (default `Reflections`), maximum
   context size and presets (null until edited: the built-in ones), and **Reflections**, the one
   toggle the settings tab shows.
-- `src/day.ts`: a reflections element on every day, placed by sort direction, and the Reflect
-  button on today's card.
+- `src/day.ts`: a reflections element on every day, placed by sort direction, which on today also
+  holds the Reflect button.
 - `src/dayFiles.ts`: leave the Reflections folder out of file history, next to the template folders
   (`src/dayFiles.ts:229`).
 - `src/main.ts`: create the store as a child component, like `FindCorpus`
