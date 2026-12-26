@@ -135,7 +135,7 @@ function fold(word: string): string {
 }
 
 /** A word as the index keeps it: folded, and cut back to what its English forms share. */
-export function termOf(word: string): string {
+function termOf(word: string): string {
 	const folded = fold(word);
 	return stemWord(folded) || folded;
 }
@@ -319,6 +319,8 @@ export class SearchIndex {
 	private total = 0;
 	/** Each note's words in order, as terms, worked out only for the notes a phrase is looked for in. */
 	private readonly sequences = new Map<number, string[]>();
+	/** Words already turned into terms: a journal uses few, over and over, and working one out is most of the cost of adding a note. */
+	private readonly terms = new Map<string, string>();
 
 	/** Adds a note, and returns its place among the documents. */
 	add(document: SearchDocument): number {
@@ -327,11 +329,11 @@ export class SearchIndex {
 		const counts = new Map<string, number>();
 		const words = wordsOf(document.body);
 		for (const word of words) {
-			const term = termOf(word);
+			const term = this.termOf(word);
 			counts.set(term, (counts.get(term) ?? 0) + 1);
 		}
 		for (const word of wordsOf(document.extra)) {
-			const term = termOf(word);
+			const term = this.termOf(word);
 			counts.set(term, (counts.get(term) ?? 0) + EXTRA_WEIGHT);
 		}
 		for (const [term, weight] of counts) {
@@ -453,7 +455,7 @@ export class SearchIndex {
 			const located: Located[] = [];
 			const tokens: Array<{ term: string; start: number; end: number }> = [];
 			for (const match of body.matchAll(WORD)) {
-				const term = termOf(match[0]);
+				const term = this.termOf(match[0]);
 				const start = match.index;
 				tokens.push({ term, start, end: start + match[0].length });
 				const mark = marks.get(term);
@@ -479,6 +481,13 @@ export class SearchIndex {
 			return located;
 		};
 		return { hits, counts, locate };
+	}
+
+	/** A word's term, worked out once for the index's lifetime. */
+	private termOf(word: string): string {
+		let term = this.terms.get(word);
+		if (term === undefined) this.terms.set(word, (term = termOf(word)));
+		return term;
 	}
 
 	/**
@@ -534,7 +543,7 @@ export class SearchIndex {
 	private occurrences(doc: number, terms: readonly string[]): number {
 		let sequence = this.sequences.get(doc);
 		if (!sequence) {
-			sequence = wordsOf(this.documents[doc].body).map(termOf);
+			sequence = wordsOf(this.documents[doc].body).map((word) => this.termOf(word));
 			this.sequences.set(doc, sequence);
 		}
 		let times = 0;

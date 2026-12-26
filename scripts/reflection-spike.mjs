@@ -83,6 +83,8 @@ async function loadEngine() {
 			},
 		],
 	});
+	// The engine pauses with the app's timers, which Node has as globals.
+	globalThis.window = globalThis;
 	return import("../test-vault/.reflection-spike/engine.mjs");
 }
 

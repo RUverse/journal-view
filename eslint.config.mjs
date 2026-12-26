@@ -44,6 +44,8 @@ export default defineConfig(
 			"obsidianmd/rule-custom-message": "off",
 			// Node has no `requestUrl`; its own `fetch` is the right call here.
 			"no-restricted-globals": "off",
+			// Node has no popout windows either, and no `window` but the one a script makes.
+			"obsidianmd/no-global-this": "off",
 		},
 	},
 );

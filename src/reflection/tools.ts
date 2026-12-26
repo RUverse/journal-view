@@ -1288,7 +1288,8 @@ class JournalReader {
 			for (const [at, note] of this.notes.entries()) {
 				index.add({ body: texts[at], extra: extraOf(note, this.shared) });
 				if (at % READ_BATCH === READ_BATCH - 1) {
-					await Promise.resolve();
+					// A timer, since a settled promise goes on before the app can draw.
+					await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
 					if (this.signal.aborted) throw aborted();
 				}
 			}
