@@ -1179,6 +1179,60 @@ body.is-phone .journal-view .view-content .journal-entry-editing .journal-day-bo
 	box-shadow: none;
 }
 
+/* --------------------------------------------------------------- windows -- */
+
+/* The title and Close of the plugin's windows, in one row over the content's
+   edges; Obsidian pins its close button to the corner, clear of both. Phones
+   and tablets have a header of their own, which is left alone. */
+.journal-modal {
+	/* The row's height, and the size of the square buttons in it. */
+	--journal-modal-row: 28px;
+	/* From the window's side to a button's square, so that its icon meets the content's edge. */
+	--journal-modal-button-inset: var(--size-4-2);
+}
+
+/* Only what is under the title scrolls, so the title and Close stay put. */
+body:not(.is-mobile) .modal.journal-modal {
+	padding: 0;
+	overflow: hidden;
+}
+
+body:not(.is-mobile) .journal-modal > .modal-header {
+	flex: none;
+	height: auto;
+	margin: 0;
+	padding: var(--size-4-3) var(--size-4-4);
+	/* Clear of the close button. */
+	padding-inline-end: calc(var(--journal-modal-button-inset) + var(--journal-modal-row) + var(--size-4-1));
+}
+
+body:not(.is-mobile) .journal-modal > .modal-header > .modal-title {
+	display: flex;
+	align-items: center;
+	height: var(--journal-modal-row);
+}
+
+body:not(.is-mobile) .journal-modal > .modal-content {
+	min-height: 0;
+	margin: 0;
+	/* Room at the top for a focus ring, which scrolling would cut off. */
+	padding: var(--size-4-1) var(--size-4-4) var(--size-4-4);
+	overflow: auto;
+}
+
+/* The close button's class changed between versions of Obsidian. */
+body:not(.is-mobile) .modal.journal-modal > .modal-close-button,
+body:not(.is-mobile) .modal.journal-modal > .modal-header-button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	top: var(--size-4-3);
+	inset-inline-end: var(--journal-modal-button-inset);
+	width: var(--journal-modal-row);
+	height: var(--journal-modal-row);
+	padding: 0;
+}
+
 /* ----------------------------------------------------------- date picker -- */
 
 /* The calendar is one continuous column of months, the same shape as the
