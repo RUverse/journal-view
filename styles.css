@@ -2044,7 +2044,8 @@ button.journal-appearance-settings-link:hover {
 .journal-reflections {
 	display: flex;
 	flex-direction: column;
-	gap: var(--size-4-3);
+	/* The same room between them as to today's card. */
+	gap: var(--size-4-2);
 	margin: var(--size-4-2) 0;
 }
 
@@ -2086,7 +2087,7 @@ button.journal-reflect-button:focus-visible {
 	justify-content: center;
 	box-sizing: border-box;
 	width: 6.25rem;
-	height: 1rem;
+	height: 0.5rem;
 	overflow: hidden;
 	border: 1px solid transparent;
 	border-radius: 0.875rem;

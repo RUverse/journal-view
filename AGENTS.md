@@ -106,7 +106,7 @@ and `scripts/reflection-search-eval.mjs` measures the search alone; `journal.ts`
 vault's notes, and `semanticStore.ts` keeps the index file search by meaning reads. `store.ts` indexes
 reflection notes by day, `runner.ts` holds the ones being written so they outlive their day's cards,
 `card.ts` is the card a day shows for each, and `modal.ts` is the Reflect window with its settings,
-opened by the button `day.ts` puts in today's header. `conversation.ts` reads a reflection's
+opened by the button `day.ts` puts outside today's card. `conversation.ts` reads a reflection's
 follow-ups back from its note, for the next follow-up. `docs/plans/reflection.md` is the plan and
 the spikes' results.
 
