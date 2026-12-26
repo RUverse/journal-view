@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, Setting, requireApiVersion } from "obsidian";
+import { App, PluginSettingTab, Setting, normalizePath, requireApiVersion } from "obsidian";
 import type { SettingDefinition, SettingDefinitionItem, ToggleComponent } from "obsidian";
 import type { VaultDailyConfig } from "./dailyNotes";
 import type { ReflectionPreset } from "./reflection/presets";
@@ -94,7 +94,7 @@ export interface JournalViewSettings {
 	reflectionsEnabled: boolean;
 	/** Where Ollama answers, which reflections send the notes they read to. */
 	reflectionServer: string;
-	/** The model reflections use. Empty = the first installed one. */
+	/** The model reflections use. Empty = the suggested one when installed, else the first that can use tools. */
 	reflectionModel: string;
 	/** Folder that holds the reflection notes. */
 	reflectionFolder: string;
@@ -749,9 +749,11 @@ export function reflectionServerSetting(value: string): string {
 	return value.trim().replace(/\/+$/, "") || DEFAULT_REFLECTION_SERVER;
 }
 
-/** A folder path without leading or trailing slashes, `Reflections` when left empty. */
+/** A folder path as the vault writes it, which its files' paths start with; `Reflections` when left empty. */
 export function reflectionFolderSetting(value: string): string {
-	return value.trim().replace(/^\/+|\/+$/g, "") || DEFAULT_SETTINGS.reflectionFolder;
+	const folder = normalizePath(value.trim());
+	// An empty path normalizes to the vault's root, where reflections would mix with every other note.
+	return folder && folder !== "/" ? folder : DEFAULT_SETTINGS.reflectionFolder;
 }
 
 export function clampLoadedDays(value: number): number {

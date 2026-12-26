@@ -3,7 +3,7 @@ import type { App, TAbstractFile } from "obsidian";
 import type JournalViewPlugin from "../main";
 import { createMoment } from "../moment";
 import type { Moment } from "../moment";
-import { keyAfter, keyBefore } from "../noteIndex";
+import { DAY_KEY_FORMAT, keyAfter, keyBefore } from "../noteIndex";
 import type { DaySequence } from "../noteIndex";
 
 /** The property that marks a note as a reflection, and its value. */
@@ -14,8 +14,10 @@ export const FOLLOW_UPS_PROPERTY = "follow-ups";
 
 /** Reflection notes start with the day they were made: `2026-10-19 What I learned.md`. */
 const NAME_DATE = /^(\d{4}-\d{2}-\d{2})\b/;
-/** How `created` is written: local time to the minute, as Obsidian writes a date & time property. */
+/** How `created` is written: local time to the minute. */
 const CREATED_FORMAT = "YYYY-MM-DDTHH:mm";
+/** How `created` is read: Obsidian adds the seconds once the property is edited, and a date alone will do. */
+const CREATED_FORMATS = [CREATED_FORMAT, "YYYY-MM-DDTHH:mm:ss", DAY_KEY_FORMAT];
 /** Characters a file name cannot hold, replaced when a title becomes one. */
 const UNSAFE_NAME = /[\\/:*?"<>|#^[\]]/g;
 
@@ -60,7 +62,7 @@ type Listener = (keys: string[] | null) => void;
  * Indexes the notes in the Reflections folder by the day they were made, and
  * writes and deletes them. A note's day comes from its `created` property,
  * or from the date its name starts with while Obsidian has not read the
- * property yet. The folder is never the daily-note folder, and a note the
+ * property yet, or it does not read as a date. The folder is never the daily-note folder, and a note the
  * daily-note index claims is never taken for a reflection.
  *
  * The days with reflections are a sequence the journal walks, so a day
@@ -184,20 +186,21 @@ export class ReflectionStore extends Component implements DaySequence {
 	}
 
 	private read(file: TFile, folder: string): StoredReflection | null {
-		if (file.extension !== "md" || !file.path.startsWith(folder ? `${folder}/` : "")) return null;
+		if (file.extension !== "md" || !file.path.startsWith(`${folder}/`)) return null;
 		if (this.plugin.index.keyForPath(file.path) !== null) return null;
 		const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
 		const named = NAME_DATE.exec(file.basename)?.[1];
 		// A note just written has no cached properties yet; its name stands in.
 		if (frontmatter && frontmatter[REFLECTION_PROPERTY] !== REFLECTION_VALUE) return null;
 		if (!frontmatter && !named) return null;
-		const created = createMoment(String(frontmatter?.created ?? named ?? ""), [CREATED_FORMAT, "YYYY-MM-DD"], true);
+		const written = createMoment(String(frontmatter?.created ?? ""), CREATED_FORMATS, true);
+		const created = written.isValid() ? written : createMoment(named ?? "", DAY_KEY_FORMAT, true);
 		if (!created.isValid()) return null;
 		const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
 		const title = text(frontmatter?.title) ?? file.basename.replace(NAME_DATE, "").trim();
 		return {
 			file,
-			key: created.format("YYYY-MM-DD"),
+			key: created.format(DAY_KEY_FORMAT),
 			time: created.valueOf(),
 			title,
 			prompt: text(frontmatter?.prompt) ?? title,
@@ -244,18 +247,18 @@ export class ReflectionStore extends Component implements DaySequence {
 	async create(record: ReflectionRecord, body: string): Promise<TFile> {
 		const folder = this.folder();
 		if (folder === null) throw new Error("The Reflections folder cannot be the daily-note folder");
-		if (folder && !this.app.vault.getAbstractFileByPath(folder)) {
+		if (!this.app.vault.getAbstractFileByPath(folder)) {
 			try {
 				await this.app.vault.createFolder(folder);
 			} catch {
 				// Created meanwhile by another write; the note goes in either way.
 			}
 		}
-		const base = `${record.created.format("YYYY-MM-DD")} ${fileTitle(record.title)}`;
+		const base = `${record.created.format(DAY_KEY_FORMAT)} ${fileTitle(record.title)}`;
 		const text = `${frontmatterFor(record)}\n${body.trim()}\n`;
 		for (let attempt = 0; attempt < 100; attempt++) {
 			const name = attempt === 0 ? base : `${base} ${attempt}`;
-			const path = normalizePath(folder ? `${folder}/${name}.md` : `${name}.md`);
+			const path = normalizePath(`${folder}/${name}.md`);
 			if (this.app.vault.getAbstractFileByPath(path)) continue;
 			try {
 				return await this.app.vault.create(path, text);
