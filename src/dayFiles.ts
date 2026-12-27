@@ -41,6 +41,8 @@ interface Rules {
 	attachments: boolean;
 	/** Folders whose files are left out, each ending in `/`. */
 	excluded: string[];
+	/** The folder whose reflection notes are left out, as cards of their own show them; null while Reflections is off. */
+	reflections: string | null;
 	/** The daily-note template, which is not a file of the day it was copied on. */
 	template: string;
 	config: ResolvedDailyConfig;
@@ -144,6 +146,7 @@ export class DayFileIndex implements DaySequence {
 		private notes: DailyNoteIndex,
 		private daily: DailyNoteResolver,
 		private getSettings: () => JournalViewSettings,
+		private isReflection: (file: TFile) => boolean,
 	) {}
 
 	/** Hears which days' files changed, or null when any day's may have. */
@@ -233,6 +236,7 @@ export class DayFileIndex implements DaySequence {
 			property: settings.dayFilesProperty.trim().toLocaleLowerCase(),
 			attachments: settings.dayFilesAttachments,
 			excluded: excluded.filter(Boolean),
+			reflections: settings.reflectionsEnabled ? settings.reflectionFolder : null,
 			template: config.template ? (config.template.endsWith(".md") ? config.template : `${config.template}.md`) : "",
 			config,
 		};
@@ -274,6 +278,7 @@ export class DayFileIndex implements DaySequence {
 		if (file.path === rules.template) return false;
 		if (rules.excluded.some((folder) => file.path.startsWith(folder))) return false;
 		if (file.extension === "md" && this.notes.keyForPath(file.path, rules.config) !== null) return false;
+		if (rules.reflections !== null && this.isReflection(file)) return false;
 		try {
 			return !this.app.metadataCache.isUserIgnored?.(file.path);
 		} catch {

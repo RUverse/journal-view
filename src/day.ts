@@ -1,4 +1,4 @@
-import { App, Notice, TFile, normalizePath, setIcon, setTooltip } from "obsidian";
+import { App, Notice, Platform, TFile, normalizePath, setIcon, setTooltip } from "obsidian";
 import type { HoverParent, WorkspaceLeaf } from "obsidian";
 import type JournalViewPlugin from "./main";
 import { DayFilesHost, DayFilesList } from "./dayFilesList";
@@ -7,6 +7,8 @@ import { createMoment } from "./moment";
 import type { Moment } from "./moment";
 import { INVALID_TITLE_CHARACTERS, renderNoteLabel } from "./noteLabel";
 import type { NoteLabel } from "./noteLabel";
+import { ReflectionCard, reflectionIdentity } from "./reflection/card";
+import type { ReflectionCardHost, ReflectionCardSource } from "./reflection/card";
 
 /** The bits of the journal view a day needs to talk to. Its page previews hang off the view. */
 export interface DayHost extends HoverParent {
@@ -34,6 +36,8 @@ export interface DayHost extends HoverParent {
 	onDayFocusSettled(day: DaySection): void;
 	/** Opens the journal-wide find UI from an embedded editor command. */
 	showFind(): void;
+	/** Moves the journal to a note a reflection cites. */
+	revealNote(path: string): void;
 }
 
 /**
@@ -46,7 +50,7 @@ export interface DayHost extends HoverParent {
  * file and stands in for the note the reader can start writing. Below its
  * notes, a day can list the other files from that date.
  */
-export class DaySection implements EntryHost, DayFilesHost {
+export class DaySection implements EntryHost, DayFilesHost, ReflectionCardHost {
 	readonly el: HTMLElement;
 	readonly key: string;
 	/** The notes shown under this date, in order. */
@@ -61,10 +65,19 @@ export class DaySection implements EntryHost, DayFilesHost {
 	private noteLabelEl: HTMLElement;
 	private actionsEl: HTMLElement;
 	private entriesEl: HTMLElement;
+	/** The row holding today's Reflect button, on desktop. */
+	private reflectEl: HTMLElement | null = null;
 	/** Today's button that adds another note, while the day can hold several. */
 	private addNoteEl: HTMLElement | null = null;
 	/** The files from this date, while the journal lists them. */
 	private files: DayFilesList | null;
+	/**
+	 * The reflections made on this date, then today's Reflect button. They sit
+	 * after the card when the journal runs oldest first, and before it, in
+	 * reverse, when it runs newest first, so they keep to the journal's order.
+	 */
+	private reflectionsEl: HTMLElement;
+	private reflectionCards: ReflectionCard[] = [];
 	private destroyed = false;
 	/** Set while entries are reconciled, which refreshes the day once at the end. */
 	private syncing = false;
@@ -122,6 +135,10 @@ export class DaySection implements EntryHost, DayFilesHost {
 				void this.addNote();
 			});
 		}
+		this.reflectionsEl = createDiv({ cls: "journal-reflections" });
+		this.reflectionsEl.hidden = true;
+		if (this.isToday && Platform.isDesktop) this.reflectEl = this.createReflectButton();
+		this.cardEl.insertAdjacentElement(this.newestFirst ? "beforebegin" : "afterend", this.reflectionsEl);
 		this.files = this.host.plugin.settings.showDayFiles ? new DayFilesList(this, this.el) : null;
 
 		this.el.addEventListener("focusout", () => {
@@ -139,6 +156,7 @@ export class DaySection implements EntryHost, DayFilesHost {
 
 		this.syncEntries();
 		this.refreshFiles();
+		this.refreshReflections();
 	}
 
 	get app(): App {
@@ -458,6 +476,85 @@ export class DaySection implements EntryHost, DayFilesHost {
 		for (const entry of this.entries) entry.refreshMetadata();
 	}
 
+	private get newestFirst(): boolean {
+		return this.host.plugin.settings.daySortDirection === "descending";
+	}
+
+	/**
+	 * Today's Reflect button: a faint pill that grows into the word while
+	 * hovered or focused. The button itself keeps one size, so the pointer
+	 * never falls off it as the pill inside changes shape.
+	 */
+	private createReflectButton(): HTMLElement {
+		const row = createDiv({ cls: "journal-reflect-row" });
+		row.toggleClass("journal-reflect-row-above", this.newestFirst);
+		const button = row.createEl("button", {
+			cls: "journal-reflect-button",
+			attr: { "aria-haspopup": "dialog" },
+		});
+		button
+			.createSpan({ cls: "journal-reflect-pill" })
+			.createSpan({ cls: "journal-reflect-label", text: "Reflect" });
+		button.addEventListener("click", (event) => {
+			event.stopPropagation();
+			// The window hands focus back when it closes, which would leave the
+			// pill open after a click. From the keyboard, that is what it is for.
+			if (event.detail > 0) button.blur();
+			this.host.plugin.openReflectModal();
+		});
+		return row;
+	}
+
+	/**
+	 * Brings the day's reflection cards in line with its reflection notes and
+	 * the reflections being written, keeping every card that still applies,
+	 * and shows today's Reflect button while Reflections is on.
+	 */
+	refreshReflections(): void {
+		const { plugin } = this.host;
+		const sources: ReflectionCardSource[] = plugin.settings.reflectionsEnabled
+			? [
+					...plugin.reflections
+						.reflectionsFor(this.key)
+						.map((stored) => ({ stored, run: plugin.reflectionRuns.runFor(stored.file) })),
+					...plugin.reflectionRuns.runsFor(this.key).map((run) => ({ run })),
+				]
+			: [];
+		if (this.newestFirst) sources.reverse();
+		const existing = new Map(this.reflectionCards.map((card) => [card.identity, card]));
+		this.reflectionCards = sources.map((source) => {
+			const card = existing.get(reflectionIdentity(source));
+			if (!card) return new ReflectionCard(this, source);
+			existing.delete(card.identity);
+			card.update(source);
+			return card;
+		});
+		for (const card of existing.values()) card.destroy();
+
+		if (this.reflectEl) this.reflectEl.hidden = !plugin.settings.reflectionsEnabled;
+
+		const elements = this.reflectionCards.map((card) => card.el);
+		if (this.reflectEl) {
+			// Always at the far end from the card, past the newest reflection.
+			if (this.newestFirst) elements.unshift(this.reflectEl);
+			else elements.push(this.reflectEl);
+		}
+		const current = Array.from(this.reflectionsEl.children);
+		if (current.length !== elements.length || current.some((el, index) => el !== elements[index])) {
+			this.reflectionsEl.append(...elements);
+		}
+		this.reflectionsEl.hidden = elements.every((el) => el.hidden);
+	}
+
+	revealNote(path: string): void {
+		this.host.revealNote(path);
+	}
+
+	/** A reflection on this day being written, if one is. */
+	writingReflection(): HTMLElement | null {
+		return this.reflectionCards.find((card) => card.writing)?.el ?? null;
+	}
+
 	/** Lists the files from this date again, after they changed. */
 	refreshFiles(): void {
 		this.files?.update(this.host.plugin.dayFiles.filesFor(this.key));
@@ -535,6 +632,7 @@ export class DaySection implements EntryHost, DayFilesHost {
 	destroy(): void {
 		this.destroyed = true;
 		for (const entry of this.entries) entry.destroy();
+		for (const card of this.reflectionCards) card.destroy();
 		this.el.remove();
 	}
 
