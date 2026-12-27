@@ -19,11 +19,12 @@ Open Journal View from the sidebar or run **Open journal** from the command pale
   rules.
 - **See what else each day held.** Optionally list the files you created or edited on each day,
   alongside that day's note.
-- **Reflect on what you wrote.** On desktop, ask a model on your own computer (through Ollama) about
-  your journal: the last weeks, this date in past years, a person, a subject. It searches and reads
-  the notes the question is about, and writes back what it finds, citing the days it draws on. Pick
-  a preset or ask a question of your own, then ask follow-ups or regenerate it. Each reflection is
-  saved as a note of its own.
+- **Reflect on what you wrote.** Optionally, on desktop, ask a model on your own computer
+  (through Ollama) about your journal: the last weeks, this date in past years, a person, a subject.
+  It searches and reads the notes the question is about, and writes back what it finds, citing the
+  days it draws on. Pick a preset or ask a question of your own, then ask follow-ups or regenerate
+  it. Each reflection is saved as a note of its own. It is off until you turn it on, and at least
+  32 GB of unified or video memory is recommended.
 - **Stay responsive across years of notes.** Journal View keeps the days around you ready to edit
   while efficiently handling the rest of your timeline.
 
@@ -44,12 +45,12 @@ The [guide](https://github.com/RUverse/journal-view/blob/main/docs/guide.md) cov
 Journal View works locally with files in your Obsidian vault. It does not collect telemetry, require
 an account, or access files outside your vault.
 
-Its only network requests are reflections, which you start yourself: a reflection sends the notes it
-reads to the Ollama server set in the Reflect window's settings, which by default runs on your own
-computer, and to nothing else. If you turn on search by meaning there, your notes are also sent to
-that server's embedding model, and an index made from them is kept in the plugin's folder until you
-turn it off. Turn off **Reflections** in Settings → Journal View to keep the feature
-out of sight.
+Its only network requests are for reflections, which are off until you turn on **Reflections** in
+Settings → Journal View. They go to the Ollama server set in the Reflect window's settings, which by
+default runs on your own computer, and to nothing else. Opening the window asks that server which
+models it has; a reflection, which you start yourself, sends it the notes it reads. If you turn on
+search by meaning there, your notes are also sent to that server's embedding model, and an index made
+from them is kept in the plugin's folder until you turn it off.
 
 ## Contributing
 

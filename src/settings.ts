@@ -89,7 +89,8 @@ export interface JournalViewSettings {
 	dayFilesExcluded: string;
 	/**
 	 * Reflection: today's Reflect button, on desktop, and the reflections in
-	 * the journal. The rest of its settings are set in the Reflect window.
+	 * the journal. Off until turned on, since it needs Ollama and a large
+	 * model. The rest of its settings are set in the Reflect window.
 	 */
 	reflectionsEnabled: boolean;
 	/** Where Ollama answers, which reflections send the notes they read to. */
@@ -138,7 +139,7 @@ export const DEFAULT_SETTINGS: JournalViewSettings = {
 	dayFilesProperty: "",
 	dayFilesAttachments: false,
 	dayFilesExcluded: "",
-	reflectionsEnabled: true,
+	reflectionsEnabled: false,
 	reflectionServer: DEFAULT_REFLECTION_SERVER,
 	reflectionModel: "",
 	reflectionFolder: "Reflections",
@@ -475,8 +476,9 @@ export class JournalViewSettingTab extends PluginSettingTab {
 						name: "Reflections",
 						desc:
 							"A Reflect button next to today's card asks a model on your computer about your journal, " +
-							"and each reflection is saved as a note and shown on its day. The button is desktop " +
-							"only; its window holds the server, model and presets.",
+							"and each reflection is saved as a note and shown on its day. It needs Ollama, a separate " +
+							"app that runs the model, and at least 32 GB of unified or video memory is recommended. " +
+							"The button is desktop only; its window helps set up Ollama, and holds the model and presets.",
 						control: { type: "toggle", key: "reflectionsEnabled" },
 					},
 				],

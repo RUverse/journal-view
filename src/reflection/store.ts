@@ -60,10 +60,12 @@ type Listener = (keys: string[] | null) => void;
 
 /**
  * Indexes the notes in the Reflections folder by the day they were made, and
- * writes and deletes them. A note's day comes from its `created` property,
- * or from the date its name starts with while Obsidian has not read the
- * property yet, or it does not read as a date. The folder is never the daily-note folder, and a note the
- * daily-note index claims is never taken for a reflection.
+ * writes and deletes them. Only a note its `journal-view` property marks is
+ * one: the folder may hold notes of the reader's own, which a card must never
+ * offer to rewrite or delete. A note's day comes from its `created` property,
+ * or from the date its name starts with when that does not read as a date.
+ * The folder is never the daily-note folder, and a note the daily-note index
+ * claims is never taken for a reflection.
  *
  * The days with reflections are a sequence the journal walks, so a day
  * keeps its place for its reflections when it has no note.
@@ -72,6 +74,8 @@ export class ReflectionStore extends Component implements DaySequence {
 	private byKey = new Map<string, StoredReflection[]>();
 	private byPath = new Map<string, StoredReflection>();
 	private listeners = new Set<Listener>();
+	/** Notes written here whose properties Obsidian has not read yet: known for reflections meanwhile. */
+	private justWritten = new Set<string>();
 	/** The folders the index was built for, to notice when either moves. */
 	private signature = "";
 	private sorted: string[] = [];
@@ -96,7 +100,12 @@ export class ReflectionStore extends Component implements DaySequence {
 				this.update(file);
 			}),
 		);
-		this.registerEvent(this.app.metadataCache.on("changed", (file) => this.update(file)));
+		this.registerEvent(
+			this.app.metadataCache.on("changed", (file) => {
+				this.justWritten.delete(file.path);
+				this.update(file);
+			}),
+		);
 	}
 
 	/** The folder reflections live in, or null while it would be the daily-note folder. */
@@ -104,6 +113,14 @@ export class ReflectionStore extends Component implements DaySequence {
 		const folder = this.plugin.settings.reflectionFolder;
 		const daily = this.plugin.daily.config().folder;
 		return folder === daily ? null : folder;
+	}
+
+	/** Whether a file is a reflection note, rather than another file in the Reflections folder. */
+	isReflection(file: TFile): boolean {
+		// Asked of every file in the vault, so the cheap check comes first.
+		if (!file.path.startsWith(`${this.plugin.settings.reflectionFolder}/`)) return false;
+		const folder = this.folder();
+		return folder !== null && this.read(file, folder) !== null;
 	}
 
 	/** The reflections made on a day, oldest first. */
@@ -179,6 +196,7 @@ export class ReflectionStore extends Component implements DaySequence {
 	}
 
 	private remove(path: string): void {
+		this.justWritten.delete(path);
 		const previous = this.byPath.get(path);
 		if (!previous) return;
 		this.drop(previous);
@@ -191,8 +209,8 @@ export class ReflectionStore extends Component implements DaySequence {
 		const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
 		const named = NAME_DATE.exec(file.basename)?.[1];
 		// A note just written has no cached properties yet; its name stands in.
+		if (!frontmatter && !this.justWritten.has(file.path)) return null;
 		if (frontmatter && frontmatter[REFLECTION_PROPERTY] !== REFLECTION_VALUE) return null;
-		if (!frontmatter && !named) return null;
 		const written = createMoment(String(frontmatter?.created ?? ""), CREATED_FORMATS, true);
 		const created = written.isValid() ? written : createMoment(named ?? "", DAY_KEY_FORMAT, true);
 		if (!created.isValid()) return null;
@@ -260,9 +278,11 @@ export class ReflectionStore extends Component implements DaySequence {
 			const name = attempt === 0 ? base : `${base} ${attempt}`;
 			const path = normalizePath(`${folder}/${name}.md`);
 			if (this.app.vault.getAbstractFileByPath(path)) continue;
+			this.justWritten.add(path);
 			try {
 				return await this.app.vault.create(path, text);
 			} catch (error) {
+				this.justWritten.delete(path);
 				// Taken between the check and the write: try the next number.
 				if (this.app.vault.getAbstractFileByPath(path)) continue;
 				throw error;

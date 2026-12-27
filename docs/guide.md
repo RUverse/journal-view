@@ -52,7 +52,7 @@ Some options are only available in the customization menu, opened from the journ
 | Rich editor | On | Uses Obsidian's Markdown editor; turn it off to use the plain-text fallback |
 | Autosave delay | 2000 ms | Sets how long Journal View waits after typing before saving |
 | Days kept loaded | 60 | Sets the target number of days kept in the timeline; dropped days reload when you scroll back to them |
-| Reflections | On | Shows the Reflect button next to today's card on desktop, the **Create reflection** command, and the reflections on each day; see [Reflections](#reflections) |
+| Reflections | Off | Shows the Reflect button next to today's card on desktop, the **Create reflection** command, and the reflections on each day; see [Reflections](#reflections) |
 
 ## Several notes a day
 
@@ -134,9 +134,11 @@ made, in a bordered box that sets it apart from what you wrote.
 [How Reflection works](reflection-how-it-works.md) shows the parts in a picture: the model, its
 tools, and the optional search by meaning.
 
-Reflections run through [Ollama](https://ollama.com). Install it, start it, and pull a model that
-can use tools, which is how it reads your journal: `gemma4:26b` suits 32 GB of memory or more.
-Smaller models find and read notes less reliably. Until Ollama answers with such a model, the
+Reflections are off until you turn on **Reflections** in **Settings → Journal View**. They run
+through [Ollama](https://ollama.com), a separate app: install it, start it, and pull a model that can
+use tools, which is how it reads your journal. The suggestion is `ollama pull gemma4:26b`, a 16–19 GB
+download; at least 32 GB of unified or video memory is recommended. Smaller models find and read
+notes less reliably. Nothing is downloaded for you: until Ollama answers with such a model, the
 Reflect window shows these steps.
 
 ### Asking
@@ -182,7 +184,7 @@ until you turn it on, because it needs two things:
 
 - **A second, small model.** An embedding model reads each note and turns it into numbers that lie
   near those of other texts about the same thing. Pull one in a terminal, such as
-  `ollama pull embeddinggemma-2:270m` (about 400 MB, and it reads over a hundred languages). It runs
+  `ollama pull embeddinggemma-2:270m` (a 300–380 MB download, and it reads over a hundred languages). It runs
   on the same Ollama server as everything else, so your notes still go nowhere but there.
 - **An index file.** Those numbers are kept in `reflection-index.bin` in the plugin's folder, about
   a kilobyte a note. It is built the first time a reflection searches, which the reflection says
@@ -234,8 +236,11 @@ are ordinary notes: you can open, link, search, and edit them, and the box shows
 text.
 
 A day with reflections stays in the journal even when it has no note and **Only show days that have
-a note** is on. Reflection notes are never listed in [file history](#file-modification-history), and
-**Find in journal** does not search them.
+a note** is on. While Reflections is on, reflection notes are not listed in
+[file history](#file-modification-history). **Find in journal** does not search them.
+
+Only notes with the `journal-view: reflection` property are treated as reflections. If you already
+keep notes of your own in a folder named **Reflections**, they are left as they are.
 
 ### Reflection settings
 

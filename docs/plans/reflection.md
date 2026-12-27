@@ -110,7 +110,7 @@ What did I learn or realize over the last two weeks?
 - **Presets:** run at a click, each showing the question it asks. The bookmark button saves the
   typed question as a new preset.
 - Until Ollama answers with a model that can use tools, the window says so above the question, with
-  the setup steps: install Ollama, pull a model (`gemma4:26b`, with 32 GB of memory or more),
+  the setup steps: install Ollama, pull a model (`gemma4:26b`, with at least 32 GB of unified or video memory recommended),
   **Try again**.
 
 The settings page holds the server address and the connection's status, the model, the folder,
@@ -209,7 +209,7 @@ Changes to existing code:
   toggle the settings tab shows.
 - `src/day.ts`: a reflections element on every day, placed by sort direction, which on today also
   holds the Reflect button.
-- `src/dayFiles.ts`: leave the Reflections folder out of file history, next to the template folders
+- `src/dayFiles.ts`: leave reflection notes out of file history while Reflections is on
   (`src/dayFiles.ts:229`).
 - `src/main.ts`: create the store as a child component, like `FindCorpus`
   (`src/main.ts:101`), and add a **Create reflection** command that opens the Reflect window.
@@ -478,7 +478,7 @@ What carries into the implementation:
 ### 1. Reflection files and cards
 
 - The `store.ts` index and the card in its ready state, on the right day in both orders.
-- **Delete**, and leaving the folder out of file history.
+- **Delete**, and leaving reflection notes out of file history.
 - No network yet: verify with reflection files written by hand.
 
 ### 2. Ollama provider and context
@@ -968,6 +968,7 @@ Not yet confirmed with the user; change them here if they turn out wrong.
 - A preset's reflection keeps the preset's name and answer shape when its question is changed for
   a regenerate; a question of your own takes the new question as its title.
 - **Find in journal** does not search reflections in the first version.
-- **Reflections** is on by default, and search by meaning off.
+- **Reflections** is off by default, as search by meaning is. Decided on 2026-12-27: it needs Ollama
+  and a large model, so nobody should meet its button before asking for it.
 - There is one model for every reflection, chosen on the settings page; the window only shows it.
   A regenerate can name another, for that answer alone.

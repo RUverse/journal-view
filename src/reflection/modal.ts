@@ -20,8 +20,11 @@ import type { ReflectionPreset, ReflectionRequest } from "./presets";
 import {
 	NO_MODELS_MESSAGE,
 	ProviderError,
+	SUGGESTED_EMBEDDING_DOWNLOAD,
 	SUGGESTED_EMBEDDING_MODEL,
 	SUGGESTED_MODEL,
+	SUGGESTED_MODEL_DOWNLOAD,
+	SUGGESTED_MODEL_MEMORY,
 	defaultEmbeddingModel,
 	defaultModel,
 	describeProviderError,
@@ -301,7 +304,9 @@ export class ReflectionModal extends Modal {
 		if (el.hidden) return;
 		const suggest = (item: HTMLElement): void => {
 			item.createEl("code").appendText(`${SETUP.pull}${SUGGESTED_MODEL}`);
-			item.appendText(", which suits 32 GB of memory or more. Smaller models find and read notes less reliably.");
+			item.appendText(
+				`, ${SUGGESTED_MODEL_DOWNLOAD}; ${SUGGESTED_MODEL_MEMORY}. Smaller models find and read notes less reliably.`,
+			);
 		};
 		if (missing) {
 			el.createDiv({ cls: "journal-reflect-setup-title", text: `${missing} is not installed.` });
@@ -552,7 +557,8 @@ export class ReflectionModal extends Modal {
 			.setName("Model")
 			.setDesc(
 				"A reflection's model finds and reads your notes through tools, so it has to support them. " +
-					"Gemma 4 26B suits 32 GB of memory or more; smaller models find and read notes less reliably.",
+					`${SUGGESTED_MODEL} is the suggestion, ${SUGGESTED_MODEL_DOWNLOAD}; ${SUGGESTED_MODEL_MEMORY}. ` +
+					"Smaller models find and read notes less reliably.",
 			)
 			.addDropdown((dropdown) => {
 				modelSelect = dropdown.selectEl;
@@ -663,7 +669,7 @@ export class ReflectionModal extends Modal {
 			const steps = box.createEl("ol", { cls: "journal-reflect-setup-steps" });
 			const pull = steps.createEl("li", { text: "Pull one in a terminal: " });
 			pull.createEl("code").appendText(`${SETUP.pull}${missing ?? SUGGESTED_EMBEDDING_MODEL}`);
-			pull.appendText(missing ? "." : ", about 400 MB. It reads over a hundred languages.");
+			pull.appendText(missing ? "." : `, ${SUGGESTED_EMBEDDING_DOWNLOAD}. It reads over a hundred languages.`);
 			steps.createEl("li", { text: "Until then, reflections search by words alone." });
 			const actions = box.createDiv({ cls: "journal-reflect-setup-actions" });
 			actions.createEl("button", { text: "Try again", attr: { type: "button" } }).addEventListener("click", () => void this.check());

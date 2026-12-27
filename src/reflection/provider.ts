@@ -106,6 +106,9 @@ export interface ReflectionProvider {
  * unreliably to suggest.
  */
 export const SUGGESTED_MODEL = "gemma4:26b";
+/** What pulling and running the suggested model takes, said wherever it is suggested. The size varies by platform. */
+export const SUGGESTED_MODEL_DOWNLOAD = "a 16–19 GB download";
+export const SUGGESTED_MODEL_MEMORY = "at least 32 GB of unified or video memory is recommended";
 
 /**
  * The model reflections use while none is chosen: the suggested one when it
@@ -128,6 +131,7 @@ export function defaultModel(models: readonly ModelInfo[]): ModelInfo | null {
  * images and sound, which a journal's text does not use.
  */
 export const SUGGESTED_EMBEDDING_MODEL = "embeddinggemma-2:270m";
+export const SUGGESTED_EMBEDDING_DOWNLOAD = "a 300–380 MB download";
 
 /** The embedding model search by meaning uses while none is chosen: the suggested one when installed, else the first. */
 export function defaultEmbeddingModel(models: readonly string[]): string | null {

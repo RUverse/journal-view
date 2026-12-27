@@ -127,7 +127,13 @@ export default class JournalViewPlugin extends Plugin {
 		this.reflectionRuns = this.addChild(new ReflectionRunner(this));
 		this.reflectionIndex = this.addChild(new ReflectionIndexStore(this));
 		this.filteredIndex = new FilteredDailyNoteIndex(this.app, this.index, () => this.settings.filterRules);
-		this.dayFiles = new DayFileIndex(this.app, this.index, this.daily, () => this.settings);
+		this.dayFiles = new DayFileIndex(
+			this.app,
+			this.index,
+			this.daily,
+			() => this.settings,
+			(file) => this.reflections.isReflection(file),
+		);
 		// File history never makes an empty day eligible in note-only mode.
 		// Include filters also cannot match a day without a note. A day keeps
 		// its reflections in the journal either way.
