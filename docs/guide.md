@@ -136,10 +136,13 @@ tools, and the optional search by meaning.
 
 Reflections are off until you turn on **Reflections** in **Settings → Journal View**. They run
 through [Ollama](https://ollama.com), a separate app: install it, start it, and pull a model that can
-use tools, which is how it reads your journal. The suggestion is `ollama pull gemma4:26b`, a 16–19 GB
-download; at least 32 GB of unified or video memory is recommended. Smaller models find and read
-notes less reliably. Nothing is downloaded for you: until Ollama answers with such a model, the
-Reflect window shows these steps.
+use tools, which is how it reads your journal, such as with `ollama pull gemma4:26b` (a 16–19 GB
+download). `gemma4:26b` or a bigger model is recommended, with at least 32 GB of unified or video
+memory. Until Ollama answers with a model that can use tools, the Reflect window shows these steps.
+
+Once it does, the window recommends [search by meaning](#search-by-meaning) above the question.
+**Install** has Ollama download its small model and turns it on; **Ignore** puts the recommendation
+away for good.
 
 ### Asking
 
@@ -178,14 +181,14 @@ it can read them by themselves.
 ### Search by meaning
 
 A search by words finds a note only when it uses one of the words asked for, in some form. **Search
-by meaning**, in the Reflect window's settings, lets a reflection also find notes that are about
-what you asked in other words: a search for exercise finds the days you went running. It is off
-until you turn it on, because it needs two things:
+by meaning** lets a reflection also find notes that are about what you asked in other words: a search
+for exercise finds the days you went running. It is recommended, but off until you select **Install**
+in the Reflect window or turn it on in the window's settings, because it needs two things:
 
 - **A second, small model.** An embedding model reads each note and turns it into numbers that lie
-  near those of other texts about the same thing. Pull one in a terminal, such as
-  `ollama pull embeddinggemma-2:270m` (a 300–380 MB download, and it reads over a hundred languages). It runs
-  on the same Ollama server as everything else, so your notes still go nowhere but there.
+  near those of other texts about the same thing. **Install** downloads `embeddinggemma-2:270m`
+  (300–380 MB, and it reads over a hundred languages); you can also pull one in a terminal. It runs on
+  the same Ollama server as everything else, so your notes still go nowhere but there.
 - **An index file.** Those numbers are kept in `reflection-index.bin` in the plugin's folder, about
   a kilobyte a note. It is built the first time a reflection searches, which the reflection says
   while it waits (`Indexing your notes… 120 of 800`), or with **Build now** in the settings. After

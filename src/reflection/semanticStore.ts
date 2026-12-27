@@ -2,7 +2,7 @@ import { Component, Notice, TFile, normalizePath } from "obsidian";
 import type JournalViewPlugin from "../main";
 import { createMoment } from "../moment";
 import { indexableNotes, openJournal } from "./journal";
-import { ProviderError, defaultEmbeddingModel, describeProviderError } from "./provider";
+import { ProviderError, SUGGESTED_EMBEDDING_MODEL, defaultEmbeddingModel, describeProviderError } from "./provider";
 import { SemanticIndex, embeddingPrompts, staleNotes, updateIndex } from "./semantic";
 import type { IndexableNote, SemanticHit } from "./semantic";
 
@@ -26,6 +26,9 @@ export type IndexStatus =
 	| { state: "building"; done: number; total: number }
 	| { state: "failed"; message: string };
 
+/** The embedding model being installed at the reader's word, or why it could not be. */
+export type InstallStatus = { state: "installing"; done: number; total: number } | { state: "failed"; message: string };
+
 type Listener = () => void;
 
 /**
@@ -45,6 +48,8 @@ export class ReflectionIndexStore extends Component {
 	private queue: Promise<unknown> = Promise.resolve();
 	private building: { done: number; total: number; controller: AbortController } | null = null;
 	private failure: string | null = null;
+	private installing: InstallStatus | null = null;
+	private installController: AbortController | null = null;
 	/** Failures already told to the reader, so each is said once. */
 	private noticed = new Set<string>();
 	private listeners = new Set<Listener>();
@@ -57,11 +62,59 @@ export class ReflectionIndexStore extends Component {
 
 	onunload(): void {
 		this.building?.controller.abort();
+		this.installController?.abort();
 		this.listeners.clear();
 		this.index = null;
 	}
 
-	/** Hears the index being built, finished, or failing. */
+	/** The install under way, or the last one's failure; null when there is neither. */
+	get install(): InstallStatus | null {
+		return this.installing;
+	}
+
+	/**
+	 * Has Ollama download the suggested embedding model, then turns search by
+	 * meaning on. It goes on when the window that asked for it closes.
+	 */
+	async installSuggested(): Promise<void> {
+		if (this.installController) return;
+		const controller = new AbortController();
+		this.installController = controller;
+		this.installing = { state: "installing", done: 0, total: 0 };
+		this.notify();
+		try {
+			await this.plugin.reflectionProvider().pull(SUGGESTED_EMBEDDING_MODEL, controller.signal, (done, total) => {
+				this.installing = { state: "installing", done, total };
+				this.notify();
+			});
+			if (controller.signal.aborted) return;
+			this.installing = null;
+			this.found = null;
+			this.failure = null;
+			const { settings } = this.plugin;
+			settings.reflectionSemantic = true;
+			settings.reflectionEmbeddingModel = SUGGESTED_EMBEDDING_MODEL;
+			await this.plugin.saveSettings(false);
+			new Notice(`Journal View: ${SUGGESTED_EMBEDDING_MODEL} is installed, and reflections now search by meaning too.`);
+		} catch (error) {
+			if (controller.signal.aborted) {
+				this.installing = null;
+				return;
+			}
+			console.error("Journal View: could not install the embedding model", error);
+			this.installing = { state: "failed", message: describeProviderError(error) };
+		} finally {
+			this.installController = null;
+			this.notify();
+		}
+	}
+
+	/** Stops an install under way; Ollama keeps what arrived for the next time. */
+	stopInstall(): void {
+		this.installController?.abort();
+	}
+
+	/** Hears the index being built, finished, or failing, and a model being installed. */
 	onChanged(listener: Listener): () => void {
 		this.listeners.add(listener);
 		return () => this.listeners.delete(listener);

@@ -23,8 +23,8 @@ Open Journal View from the sidebar or run **Open journal** from the command pale
   (through Ollama) about your journal: the last weeks, this date in past years, a person, a subject.
   It searches and reads the notes the question is about, and writes back what it finds, citing the
   days it draws on. Pick a preset or ask a question of your own, then ask follow-ups or regenerate
-  it. Each reflection is saved as a note of its own. It is off until you turn it on, and at least
-  32 GB of unified or video memory is recommended.
+  it. Each reflection is saved as a note of its own. It is off until you turn it on; `gemma4:26b` or a
+  bigger model is recommended, with at least 32 GB of unified or video memory.
 - **Stay responsive across years of notes.** Journal View keeps the days around you ready to edit
   while efficiently handling the rest of your timeline.
 
@@ -50,7 +50,8 @@ Settings → Journal View. They go to the Ollama server set in the Reflect windo
 default runs on your own computer, and to nothing else. Opening the window asks that server which
 models it has; a reflection, which you start yourself, sends it the notes it reads. If you turn on
 search by meaning there, your notes are also sent to that server's embedding model, and an index made
-from them is kept in the plugin's folder until you turn it off.
+from them is kept in the plugin's folder until you turn it off. Selecting **Install** in the window
+has Ollama itself download that model.
 
 ## Contributing
 

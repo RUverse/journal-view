@@ -23,8 +23,8 @@ import {
 	SUGGESTED_EMBEDDING_DOWNLOAD,
 	SUGGESTED_EMBEDDING_MODEL,
 	SUGGESTED_MODEL,
+	SUGGESTED_MODEL_ADVICE,
 	SUGGESTED_MODEL_DOWNLOAD,
-	SUGGESTED_MODEL_MEMORY,
 	defaultEmbeddingModel,
 	defaultModel,
 	describeProviderError,
@@ -91,10 +91,14 @@ export class ReflectionModal extends Modal {
 	private closed = false;
 	/** Redraws what on the current page depends on the connection. */
 	private onConnection: (() => void) | null = null;
+	/** Redraws what on the current page follows the embedding model being installed. */
+	private onInstall: (() => void) | null = null;
 	/** The model reflections use, beside the settings button on the first page. */
 	private modelBadge: HTMLElement | null = null;
 	/** Stops hearing of the index being built, once the settings page that shows it is left. */
 	private offIndex: (() => void) | null = null;
+	/** Stops hearing of the embedding model being installed, once the window closes. */
+	private offInstall: (() => void) | null = null;
 	private indexSerial = 0;
 
 	constructor(
@@ -110,11 +114,23 @@ export class ReflectionModal extends Modal {
 		this.modalEl.addClasses(["journal-modal", "journal-reflect-modal"]);
 		this.render();
 		void this.check();
+		const { reflectionIndex } = this.plugin;
+		let installing = reflectionIndex.install?.state === "installing";
+		this.offInstall = reflectionIndex.onChanged(() => {
+			const was = installing;
+			installing = reflectionIndex.install?.state === "installing";
+			this.onInstall?.();
+			// Asked again for the model that is there now.
+			if (was && !installing) void this.check();
+		});
 	}
 
 	onClose(): void {
 		this.closed = true;
 		this.onConnection = null;
+		this.onInstall = null;
+		this.offInstall?.();
+		this.offInstall = null;
 		this.offIndex?.();
 		this.offIndex = null;
 		this.contentEl.empty();
@@ -130,6 +146,7 @@ export class ReflectionModal extends Modal {
 
 	private render(): void {
 		this.onConnection = null;
+		this.onInstall = null;
 		this.offIndex?.();
 		this.offIndex = null;
 		this.modelBadge = null;
@@ -304,9 +321,7 @@ export class ReflectionModal extends Modal {
 		if (el.hidden) return;
 		const suggest = (item: HTMLElement): void => {
 			item.createEl("code").appendText(`${SETUP.pull}${SUGGESTED_MODEL}`);
-			item.appendText(
-				`, ${SUGGESTED_MODEL_DOWNLOAD}; ${SUGGESTED_MODEL_MEMORY}. Smaller models find and read notes less reliably.`,
-			);
+			item.appendText(`, ${SUGGESTED_MODEL_DOWNLOAD}. ${SUGGESTED_MODEL_ADVICE}`);
 		};
 		if (missing) {
 			el.createDiv({ cls: "journal-reflect-setup-title", text: `${missing} is not installed.` });
@@ -350,6 +365,76 @@ export class ReflectionModal extends Modal {
 		}
 	}
 
+	/**
+	 * Suggests search by meaning above the question, until it is on or the
+	 * reader ignores it: its embedding model is installed at a click, or, when
+	 * one is installed already, only turned on. It waits for a model that can
+	 * write reflections, whose own setup comes first. Returns what redraws it.
+	 */
+	private renderSuggestion(el: HTMLElement, onIgnore: () => void): () => void {
+		const { settings, reflectionIndex } = this.plugin;
+		let drawn = "";
+		let progress: HTMLElement | null = null;
+		const turnOn = (): void => {
+			settings.reflectionSemantic = true;
+			this.persist(false);
+			sync();
+		};
+		const ignore = (): void => {
+			settings.reflectionSemanticIgnored = true;
+			this.persist(false);
+			sync();
+			onIgnore();
+		};
+		const sync = (): void => {
+			const { install } = reflectionIndex;
+			const installing = install?.state === "installing";
+			// Kept through the check that follows an install, rather than blinking.
+			if (this.connection.state === "checking" && !el.hidden && !settings.reflectionSemantic) return;
+			el.hidden = settings.reflectionSemantic || (!installing && (settings.reflectionSemanticIgnored || !this.ready));
+			if (el.hidden) return;
+			const installed = this.connection.state === "ready" ? defaultEmbeddingModel(this.connection.embedding) : null;
+			// Drawn again only for another state: progress comes many times a second, and would replace Stop mid-click.
+			const key = JSON.stringify([install?.state, install?.state === "failed" && install.message, installed]);
+			if (key !== drawn) {
+				drawn = key;
+				el.empty();
+				el.createDiv({ cls: "journal-reflect-setup-title", text: "Recommended: search by meaning" });
+				const text = el.createDiv({ cls: "journal-reflect-suggestion-text" });
+				text.appendText(
+					"A second, small model also finds notes that are about what you asked without using its words: " +
+						"a search for exercise finds the days you went running. ",
+				);
+				text.appendText(
+					installed ? `${installed} is already installed.` : `${SUGGESTED_EMBEDDING_MODEL} is ${SUGGESTED_EMBEDDING_DOWNLOAD}.`,
+				);
+				progress = installing ? el.createDiv({ cls: "journal-reflect-suggestion-progress" }) : null;
+				if (install?.state === "failed") {
+					el.createDiv({ cls: "journal-reflect-suggestion-failed", text: install.message });
+				}
+				const actions = el.createDiv({ cls: "journal-reflect-setup-actions" });
+				const button = (label: string, onClick: () => void): HTMLButtonElement => {
+					const created = actions.createEl("button", { text: label, attr: { type: "button" } });
+					created.addEventListener("click", onClick);
+					return created;
+				};
+				if (installing) {
+					button("Stop", () => reflectionIndex.stopInstall());
+				} else {
+					if (installed) button("Turn on", turnOn).addClass("mod-cta");
+					else button(install ? "Try again" : "Install", () => void reflectionIndex.installSuggested()).addClass("mod-cta");
+					setTooltip(button("Ignore", ignore), "Do not suggest this again. It stays in the settings.");
+				}
+			}
+			if (progress && install?.state === "installing") {
+				const share = install.total ? ` ${Math.floor((install.done / install.total) * 100)}%` : "";
+				progress.setText(`Installing ${SUGGESTED_EMBEDDING_MODEL}…${share}`);
+			}
+		};
+		el.hidden = true;
+		return sync;
+	}
+
 	/** The question box, holding `question`, and under it an empty row for what is done with it. */
 	private renderComposer(label: string, question: string): { input: HTMLTextAreaElement; row: HTMLElement } {
 		const composer = this.contentEl.createDiv({ cls: "journal-reflect-composer" });
@@ -366,8 +451,10 @@ export class ReflectionModal extends Modal {
 	private renderAsk(): void {
 		const { contentEl } = this;
 		const setup = contentEl.createDiv({ cls: "journal-reflect-setup" });
+		const suggestion = contentEl.createDiv({ cls: "journal-reflect-setup" });
 
 		const { input, row } = this.renderComposer("Your question", draft.question);
+		const syncSuggestion = this.renderSuggestion(suggestion, () => input.focus());
 		// Where the notes to read used to be chosen: the question says it now.
 		row.createDiv({
 			cls: "journal-reflect-hint",
@@ -402,6 +489,7 @@ export class ReflectionModal extends Modal {
 
 		const sync = (): void => {
 			this.renderSetup(setup);
+			syncSuggestion();
 			const question = input.value.trim();
 			create.disabled = !this.ready || !question;
 			save.disabled = !question;
@@ -421,6 +509,7 @@ export class ReflectionModal extends Modal {
 		});
 
 		this.onConnection = sync;
+		this.onInstall = syncSuggestion;
 		sync();
 		window.setTimeout(() => input.focus(), 0);
 	}
@@ -557,8 +646,7 @@ export class ReflectionModal extends Modal {
 			.setName("Model")
 			.setDesc(
 				"A reflection's model finds and reads your notes through tools, so it has to support them. " +
-					`${SUGGESTED_MODEL} is the suggestion, ${SUGGESTED_MODEL_DOWNLOAD}; ${SUGGESTED_MODEL_MEMORY}. ` +
-					"Smaller models find and read notes less reliably.",
+					SUGGESTED_MODEL_ADVICE,
 			)
 			.addDropdown((dropdown) => {
 				modelSelect = dropdown.selectEl;
@@ -648,6 +736,8 @@ export class ReflectionModal extends Modal {
 			.addToggle((toggle) =>
 				toggle.setValue(settings.reflectionSemantic).onChange((value) => {
 					settings.reflectionSemantic = value;
+					// Turned off by hand, it is not suggested again.
+					if (!value) settings.reflectionSemanticIgnored = true;
 					this.persist(false);
 					// Nothing is kept once it is off.
 					void (value ? Promise.resolve() : reflectionIndex.remove()).then(() => {

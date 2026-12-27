@@ -2598,6 +2598,24 @@ select.journal-reflect-model-select:disabled {
 	gap: var(--size-4-2);
 }
 
+.journal-reflect-suggestion-text,
+.journal-reflect-suggestion-progress,
+.journal-reflect-suggestion-failed {
+	margin: var(--size-4-2) 0;
+}
+
+.journal-reflect-suggestion-text {
+	color: var(--text-muted);
+}
+
+.journal-reflect-suggestion-progress {
+	font-variant-numeric: tabular-nums;
+}
+
+.journal-reflect-suggestion-failed {
+	color: var(--text-error);
+}
+
 .journal-reflect-composer {
 	display: flex;
 	flex-direction: column;

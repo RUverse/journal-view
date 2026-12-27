@@ -106,6 +106,8 @@ export interface JournalViewSettings {
 	 * the notes into vectors, kept in an index file in the plugin's folder.
 	 */
 	reflectionSemantic: boolean;
+	/** Set once the reader ignored the Reflect window's suggestion of search by meaning, or turned it off. */
+	reflectionSemanticIgnored: boolean;
 	/** The embedding model search by meaning uses. Empty = the suggested one when installed, else the first. */
 	reflectionEmbeddingModel: string;
 	/** The presets, in order. Null until the reader changes them: the built-in ones, as shipped. */
@@ -145,6 +147,7 @@ export const DEFAULT_SETTINGS: JournalViewSettings = {
 	reflectionFolder: "Reflections",
 	reflectionMaxContext: 32768,
 	reflectionSemantic: false,
+	reflectionSemanticIgnored: false,
 	reflectionEmbeddingModel: "",
 	reflectionPresets: null,
 };

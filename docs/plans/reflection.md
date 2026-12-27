@@ -970,5 +970,8 @@ Not yet confirmed with the user; change them here if they turn out wrong.
 - **Find in journal** does not search reflections in the first version.
 - **Reflections** is off by default, as search by meaning is. Decided on 2026-12-27: it needs Ollama
   and a large model, so nobody should meet its button before asking for it.
+- Search by meaning is recommended above the question once a chat model works, until it is on or
+  ignored. **Install** has Ollama pull the embedding model (`/api/pull`) and turns it on. The chat
+  model is still pulled in a terminal. Asked for on 2026-12-27.
 - There is one model for every reflection, chosen on the settings page; the window only shows it.
   A regenerate can name another, for that answer alone.

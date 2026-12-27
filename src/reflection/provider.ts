@@ -94,6 +94,13 @@ export interface ReflectionProvider {
 	 * model is not installed, and `ProviderError("aborted")` when the signal fires.
 	 */
 	embed(model: string, texts: readonly string[], signal: AbortSignal): Promise<number[][]>;
+	/**
+	 * Has the server download a model, which it does itself, and settles once
+	 * the model is installed. `onProgress` hears how much has arrived, in
+	 * bytes, when the server says. Throws `ProviderError("aborted")` when the
+	 * signal fires; the server keeps what arrived for the next time.
+	 */
+	pull(model: string, signal: AbortSignal, onProgress: (done: number, total: number) => void): Promise<void>;
 	/** One model's capabilities and context length. Throws `ProviderError("model-missing")` when it is not installed. */
 	showModel(name: string): Promise<ModelInfo>;
 	/** Streams one answer. Throws `ProviderError("aborted")` when the signal fires. */
@@ -108,7 +115,7 @@ export interface ReflectionProvider {
 export const SUGGESTED_MODEL = "gemma4:26b";
 /** What pulling and running the suggested model takes, said wherever it is suggested. The size varies by platform. */
 export const SUGGESTED_MODEL_DOWNLOAD = "a 16–19 GB download";
-export const SUGGESTED_MODEL_MEMORY = "at least 32 GB of unified or video memory is recommended";
+export const SUGGESTED_MODEL_ADVICE = `${SUGGESTED_MODEL} or a bigger model is recommended, with at least 32 GB of unified or video memory.`;
 
 /**
  * The model reflections use while none is chosen: the suggested one when it

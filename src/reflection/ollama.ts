@@ -73,6 +73,37 @@ function parseJson(text: string): unknown {
 	}
 }
 
+/** Hands `onLine` a streamed body line by line: Ollama streams one JSON object on each. */
+async function readLines(body: ReadableStream<Uint8Array>, signal: AbortSignal, onLine: (line: string) => void): Promise<void> {
+	const reader = body.getReader();
+	const decoder = new TextDecoder();
+	let buffer = "";
+	try {
+		for (;;) {
+			let chunk: ReadableStreamReadResult<Uint8Array>;
+			try {
+				chunk = await reader.read();
+			} catch {
+				if (signal.aborted) throw aborted();
+				throw new ProviderError("unreachable", "Ollama stopped answering");
+			}
+			if (signal.aborted) throw aborted();
+			buffer += chunk.done ? decoder.decode() : decoder.decode(chunk.value, { stream: true });
+			let newline: number;
+			while ((newline = buffer.indexOf("\n")) !== -1) {
+				const line = buffer.slice(0, newline);
+				buffer = buffer.slice(newline + 1);
+				onLine(line);
+			}
+			if (chunk.done) break;
+		}
+		onLine(buffer);
+	} finally {
+		// Closes the connection when reading stopped early; harmless once the stream ended.
+		reader.cancel().catch(() => undefined);
+	}
+}
+
 /** Ollama reports failures as `{ "error": "…" }`, on errors and mid-stream alike. */
 function errorOf(body: unknown): string | null {
 	return isRecord(body) && typeof body.error === "string" ? body.error : null;
@@ -186,6 +217,12 @@ function chatError(status: number | null, body: unknown): ProviderError {
 	return new ProviderError("failed", message ?? `Ollama answered with status ${status ?? "unknown"}`);
 }
 
+/** Why Ollama could not download a model, in its own words: no connection, no room, or a version too old for it. */
+function pullError(model: string, body: unknown): ProviderError {
+	const reason = errorOf(body);
+	return new ProviderError("failed", `Ollama could not install ${model}${reason ? `: ${reason}` : ""}`);
+}
+
 /**
  * Settles with `promise` unless `signal` fires first. `requestUrl` cannot be
  * cancelled, so a stopped request runs on in Ollama and its answer is dropped.
@@ -276,6 +313,55 @@ export class OllamaProvider implements ReflectionProvider {
 		return vectors;
 	}
 
+	async pull(model: string, signal: AbortSignal, onProgress: (done: number, total: number) => void): Promise<void> {
+		if (signal.aborted) throw aborted();
+		let response: Response;
+		try {
+			// Streamed for its progress, as `chat` is for its text.
+			response = await window.fetch(`${this.base}/api/pull`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ model, stream: true }),
+				signal,
+			});
+		} catch {
+			if (signal.aborted) throw aborted();
+			// No response at all: most likely the server refused the app's origin. Without progress, then.
+			const whole = await untilAborted(this.call("/api/pull", { model, stream: false }), signal);
+			const body = parseJson(textOf(whole));
+			if (whole.status >= 400 || errorOf(body) !== null) throw pullError(model, body);
+			return;
+		}
+		if (!response.ok || !response.body) {
+			let text = "";
+			try {
+				text = await response.text();
+			} catch {
+				if (signal.aborted) throw aborted();
+			}
+			throw pullError(model, parseJson(text));
+		}
+		// A model comes in parts, each reported by its digest.
+		const parts = new Map<string, { done: number; total: number }>();
+		let installed = false;
+		await readLines(response.body, signal, (line) => {
+			const part = parseJson(line);
+			if (!isRecord(part)) return;
+			if (errorOf(part) !== null) throw pullError(model, part);
+			if (part.status === "success") installed = true;
+			if (typeof part.digest !== "string" || typeof part.total !== "number") return;
+			parts.set(part.digest, { done: typeof part.completed === "number" ? part.completed : 0, total: part.total });
+			let done = 0;
+			let total = 0;
+			for (const size of parts.values()) {
+				done += size.done;
+				total += size.total;
+			}
+			onProgress(done, total);
+		});
+		if (!installed) throw new ProviderError("failed", `Ollama stopped before ${model} was installed`);
+	}
+
 	async showModel(name: string): Promise<ModelInfo> {
 		return (await this.describeModel(name)).info;
 	}
@@ -297,7 +383,7 @@ export class OllamaProvider implements ReflectionProvider {
 		}
 		let response: Response;
 		try {
-			// `fetch` on purpose, and only here: `requestUrl` cannot stream, and a
+			// `fetch` on purpose, here and in `pull`: `requestUrl` cannot stream, and a
 			// local model can take a minute to finish. The review's lint flags the
 			// bare global and forbids disabling that rule, so it is reached
 			// through `window`; every other request goes through `requestUrl`.
@@ -344,15 +430,11 @@ export class OllamaProvider implements ReflectionProvider {
 	 * piece of the answer or a tool call, and a last one saying why it stopped.
 	 */
 	private async readStream(body: ReadableStream<Uint8Array>, request: ChatRequest): Promise<Answer> {
-		const reader = body.getReader();
-		const decoder = new TextDecoder();
-		let buffer = "";
 		let text = "";
 		const toolCalls: ToolCall[] = [];
-		let final: Record<string, unknown> | null = null;
-		/** Delivers one line's text, and returns the line when it is the last. */
-		const take = (line: string): Record<string, unknown> | null => {
-			if (!line.trim()) return null;
+		let final = null as Record<string, unknown> | null;
+		await readLines(body, request.signal, (line) => {
+			if (!line.trim()) return;
 			const part = parseJson(line);
 			if (!isRecord(part)) throw new ProviderError("failed", "Ollama sent an answer that could not be read");
 			if (errorOf(part) !== null) throw chatError(null, part);
@@ -362,32 +444,8 @@ export class OllamaProvider implements ReflectionProvider {
 				request.onText(delta);
 			}
 			toolCalls.push(...toolCallsOf(part));
-			return part.done === true ? part : null;
-		};
-		try {
-			for (;;) {
-				let chunk: ReadableStreamReadResult<Uint8Array>;
-				try {
-					chunk = await reader.read();
-				} catch {
-					if (request.signal.aborted) throw aborted();
-					throw new ProviderError("unreachable", "Ollama stopped answering");
-				}
-				if (request.signal.aborted) throw aborted();
-				buffer += chunk.done ? decoder.decode() : decoder.decode(chunk.value, { stream: true });
-				let newline: number;
-				while ((newline = buffer.indexOf("\n")) !== -1) {
-					const line = buffer.slice(0, newline);
-					buffer = buffer.slice(newline + 1);
-					final = take(line) ?? final;
-				}
-				if (chunk.done) break;
-			}
-			final = take(buffer) ?? final;
-		} finally {
-			// Closes the connection when reading stopped early; harmless once the stream ended.
-			reader.cancel().catch(() => undefined);
-		}
+			if (part.done === true) final = part;
+		});
 		if (!final) throw new ProviderError("unreachable", "Ollama stopped before the answer was complete");
 		return answerOf(text, toolCalls, final);
 	}

@@ -487,6 +487,7 @@ export default class JournalViewPlugin extends Plugin {
 					? clampReflectionContext(saved.reflectionMaxContext)
 					: DEFAULT_SETTINGS.reflectionMaxContext,
 			reflectionSemantic: booleanSetting(saved.reflectionSemantic, DEFAULT_SETTINGS.reflectionSemantic),
+			reflectionSemanticIgnored: booleanSetting(saved.reflectionSemanticIgnored, DEFAULT_SETTINGS.reflectionSemanticIgnored),
 			reflectionEmbeddingModel: stringSetting(saved.reflectionEmbeddingModel, DEFAULT_SETTINGS.reflectionEmbeddingModel).trim(),
 			reflectionPresets: presetsSetting(saved.reflectionPresets),
 		};
