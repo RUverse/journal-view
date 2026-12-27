@@ -478,10 +478,11 @@ export class JournalViewSettingTab extends PluginSettingTab {
 					{
 						name: "Reflections",
 						desc:
-							"A Reflect button next to today's card asks a model on your computer about your journal, " +
-							"and each reflection is saved as a note and shown on its day. It needs Ollama, a separate " +
-							"app that runs the model, and at least 32 GB of unified or video memory is recommended. " +
-							"The button is desktop only; its window helps set up Ollama, and holds the model and presets.",
+							"A Reflect button next to today's card asks an Ollama model on your computer about your " +
+							"journal, and each reflection is saved as a note and shown on its day. It needs Ollama, a " +
+							"separate app, and an Ollama model: gemma4:26b or a bigger one is recommended, with at least " +
+							"32 GB of unified or video memory. The button is desktop only; its window helps set up " +
+							"Ollama, and holds the model and presets.",
 						control: { type: "toggle", key: "reflectionsEnabled" },
 					},
 				],
